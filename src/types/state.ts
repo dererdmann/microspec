@@ -84,6 +84,8 @@ export const BG_COLORS = [
 
 export const CANVAS_BASE = 1000; // base unit for SVG viewBox
 
+export type TextureType = 'none' | 'crt' | 'foil' | 'grain';
+
 export type GridState = {
   gridResolution: number;
   aspectRatio: AspectRatio;
@@ -94,6 +96,7 @@ export type GridState = {
   backgroundColor: string;
   fontFamily: string;
   elements: ElementNode[];
+  texture: TextureType;
 };
 
 export const DEFAULT_STATE: GridState = {
@@ -106,4 +109,5 @@ export const DEFAULT_STATE: GridState = {
   backgroundColor: '#0A0A0A',
   fontFamily: "'Inter', sans-serif",
   elements: [],
+  texture: 'none',
 };

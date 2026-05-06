@@ -532,9 +532,10 @@ export default function App() {
       {/* Canvas Area */}
       <main className="canvas-area">
         <div
-          className="canvas-container"
+          className={`canvas-container ${state.texture === 'crt' ? 'canvas-container--crt' : ''}`}
           style={{ aspectRatio: canvasAspect }}
         >
+          <div className={`texture-overlay ${state.texture !== 'none' ? 'texture-overlay--active' : ''} texture-overlay--${state.texture}`} />
           <SvgCanvas
             ref={svgRef}
             state={state}
@@ -743,6 +744,21 @@ export default function App() {
             }))}
             activeValue={state.fontFamily}
             onChange={(f) => updateState({ fontFamily: f })}
+          />
+        </div>
+
+        {/* Textures */}
+        <div className="controls-section">
+          <ChipSelector
+            label="Texture"
+            options={[
+              { value: 'none', label: 'None' },
+              { value: 'crt', label: 'CRT' },
+              { value: 'foil', label: 'Foil' },
+              { value: 'grain', label: 'Grain' },
+            ]}
+            activeValue={state.texture}
+            onChange={(t) => updateState({ texture: t as any })}
           />
         </div>
       </BottomSheet>

@@ -520,28 +520,44 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
         onMouseLeave={handlePointerLeave} onMouseDown={handleBackgroundPointerDown}
         onTouchStart={handleBackgroundPointerDown}
       >
+        <defs>
+          <filter id="bloom-filter" x="-200%" y="-200%" width="500%" height="500%">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="blur" />
+            <feColorMatrix in="blur" type="matrix" 
+              values="1 0 0 0 0 
+                      0 1 0 0 0 
+                      0 0 1 0 0 
+                      0 0 0 1.2 0" result="glow" />
+            <feMerge>
+              <feMergeNode in="glow" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
         <rect x={0} y={0} width={dims.width} height={dims.height} fill={state.backgroundColor} />
         {gridLines}
-        {drag && hasMoved.current && (() => {
-          const element = state.elements.find((el) => el.id === drag.elementId);
-          if (!element) return null;
-          return renderElement(element, true);
-        })()}
-        {dragGhostOverlay}
-        {placementOverlay}
-        {isLineDrawingMode && lineDrawingStart && lineDrawingCurrent && (() => {
-          const startX = dims.spacing / 2 + lineDrawingStart.col * (dims.cellSize + dims.spacing);
-          const startY = dims.spacing / 2 + lineDrawingStart.row * (dims.cellSize + dims.spacing);
-          const endX = dims.spacing / 2 + lineDrawingCurrent.col * (dims.cellSize + dims.spacing);
-          const endY = dims.spacing / 2 + lineDrawingCurrent.row * (dims.cellSize + dims.spacing);
-          return (
-            <line
-              x1={startX} y1={startY} x2={endX} y2={endY}
-              stroke={state.primaryColor} strokeWidth={state.lineThickness}
-              strokeOpacity={0.6} strokeLinecap="round" strokeDasharray="4 4" data-export-ignore="true" />
-          );
-        })()}
-        {state.elements.map((element) => renderElement(element))}
+        <g filter={state.texture === 'crt' ? 'url(#bloom-filter)' : undefined}>
+          {drag && hasMoved.current && (() => {
+            const element = state.elements.find((el) => el.id === drag.elementId);
+            if (!element) return null;
+            return renderElement(element, true);
+          })()}
+          {dragGhostOverlay}
+          {placementOverlay}
+          {isLineDrawingMode && lineDrawingStart && lineDrawingCurrent && (() => {
+            const startX = dims.spacing / 2 + lineDrawingStart.col * (dims.cellSize + dims.spacing);
+            const startY = dims.spacing / 2 + lineDrawingStart.row * (dims.cellSize + dims.spacing);
+            const endX = dims.spacing / 2 + lineDrawingCurrent.col * (dims.cellSize + dims.spacing);
+            const endY = dims.spacing / 2 + lineDrawingCurrent.row * (dims.cellSize + dims.spacing);
+            return (
+              <line
+                x1={startX} y1={startY} x2={endX} y2={endY}
+                stroke={state.primaryColor} strokeWidth={state.lineThickness}
+                strokeOpacity={0.6} strokeLinecap="round" strokeDasharray="4 4" data-export-ignore="true" />
+            );
+          })()}
+          {state.elements.map((element) => renderElement(element))}
+        </g>
       </svg>
     );
   }
