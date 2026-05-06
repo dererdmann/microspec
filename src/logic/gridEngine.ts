@@ -244,8 +244,8 @@ export function findResizePosition(
  */
 export function canResizeCanvas(
   elements: ElementNode[],
-  oldCols: number,
-  oldRows: number,
+  _oldCols: number,
+  _oldRows: number,
   newCols: number,
   newRows: number
 ): { success: boolean; shiftedElements?: ElementNode[] } {

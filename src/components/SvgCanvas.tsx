@@ -7,7 +7,6 @@ import {
   pixelToSubGrid,
   isValidPlacement,
 } from '../logic/gridEngine';
-import type { CanvasDimensions } from '../logic/gridEngine';
 import type { IconDefinition } from '../data/icons';
 import { ICON_LIBRARY } from '../data/icons';
 

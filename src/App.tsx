@@ -1,5 +1,5 @@
 import { useState, useRef, useCallback } from 'react';
-import type { GridState, AspectRatio, ElementType } from './types/state';
+import type { GridState, AspectRatio, ElementType, ElementNode } from './types/state';
 import {
   DEFAULT_STATE,
   ASPECT_RATIOS,
