@@ -397,6 +397,23 @@ export default function App() {
             />
           )}
 
+          {/* QR/Barcode input */}
+          {(selectedElement.type === 'qrcode' || selectedElement.type === 'barcode') && (
+            <input
+              type="text"
+              className="text-edit-bar__input"
+              value={selectedElement.content}
+              onChange={(e) => {
+                const val = selectedElement.type === 'barcode' 
+                  ? e.target.value.replace(/[^0-9]/g, '') 
+                  : e.target.value;
+                handleEditTextContent(val);
+              }}
+              spellCheck={false}
+              autoComplete="off"
+            />
+          )}
+
           {/* Element type label (icon elements only) */}
           {selectedElement.type === 'icon' && (
             <span className="text-edit-bar__label">{selectedElement.content}</span>
@@ -406,7 +423,7 @@ export default function App() {
           <div className="text-edit-bar__sizes">
             {selectedElement.type === 'text' && (
               <>
-                {[1, 2, 3].map((w) => (
+                {[1, 2, 3, 4].map((w) => (
                   <button
                     key={w}
                     className={`text-edit-bar__size-btn ${
@@ -483,6 +500,22 @@ export default function App() {
                       ? 'text-edit-bar__size-btn--active'
                       : ''
                   }`}
+                  onClick={() => handleResizeElement(2, 2)}
+                >
+                  2×2
+                </button>
+              </>
+            )}
+            {selectedElement.type === 'qrcode' && (
+              <>
+                <button
+                  className={`text-edit-bar__size-btn ${selectedElement.w === 1 ? 'text-edit-bar__size-btn--active' : ''}`}
+                  onClick={() => handleResizeElement(1, 1)}
+                >
+                  1×1
+                </button>
+                <button
+                  className={`text-edit-bar__size-btn ${selectedElement.w === 2 ? 'text-edit-bar__size-btn--active' : ''}`}
                   onClick={() => handleResizeElement(2, 2)}
                 >
                   2×2
@@ -648,13 +681,22 @@ export default function App() {
             onChange={(v) => updateState({ gridSpacing: v })}
           />
           <SliderControl
-            label="Stroke"
+            label="Icon Stroke"
             value={state.strokeWidth}
             min={0.5}
             max={4}
             step={0.25}
             unit="px"
             onChange={(v) => updateState({ strokeWidth: v })}
+          />
+          <SliderControl
+            label="Line Weight"
+            value={state.lineThickness}
+            min={0.5}
+            max={8}
+            step={0.25}
+            unit="px"
+            onChange={(v) => updateState({ lineThickness: v })}
           />
         </div>
 

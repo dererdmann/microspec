@@ -1,4 +1,4 @@
-import { forwardRef, useMemo, useState, useCallback, useRef } from 'react';
+import { forwardRef, useMemo, useState, useCallback, useRef, memo } from 'react';
 import type { GridState, ElementNode } from '../types/state';
 import {
   getCanvasDimensions,
@@ -9,47 +9,108 @@ import {
 } from '../logic/gridEngine';
 import type { IconDefinition } from '../data/icons';
 import { ICON_LIBRARY } from '../data/icons';
+import QRCode from 'qrcode';
+import bwipjs from 'bwip-js';
 
 // ─── Icon lookup ───────────────────────────────────────────────
 
 const ICON_MAP = new Map<string, IconDefinition>();
 ICON_LIBRARY.forEach((icon) => ICON_MAP.set(icon.name, icon));
 
+// ─── Specialized Renderers ─────────────────────────────────────
+
+const QrElement = memo(({ content, rect, color }: { content: string, rect: { width: number, height: number }, color: string }) => {
+  const modules = useMemo(() => {
+    try {
+      const qr = QRCode.create(content, { errorCorrectionLevel: 'L' });
+      return qr.modules;
+    } catch (e) {
+      return null;
+    }
+  }, [content]);
+
+  if (!modules) return null;
+
+  const count = modules.size;
+  const padding = rect.width * 0.05;
+  const drawSize = rect.width - padding * 2;
+  const moduleSize = drawSize / count;
+
+  const paths: string[] = [];
+  for (let r = 0; r < count; r++) {
+    for (let c = 0; c < count; c++) {
+      if (modules.get(c, r)) {
+        paths.push(`M${padding + c * moduleSize},${padding + r * moduleSize} h${moduleSize} v${moduleSize} h-${moduleSize} z`);
+      }
+    }
+  }
+
+  return (
+    <path
+      d={paths.join(' ')}
+      fill={color}
+      shapeRendering="crispEdges"
+    />
+  );
+});
+
+const BarcodeElement = memo(({ content, rect, color }: { content: string, rect: { width: number, height: number }, color: string }) => {
+  const barcodeSvg = useMemo(() => {
+    try {
+      const canvas = document.createElement('canvas');
+      bwipjs.toCanvas(canvas, {
+        bcid: 'code128',
+        text: content,
+        scale: 3,
+        height: 10,
+        includetext: false,
+        barcolor: color.replace('#', ''),
+      });
+      return canvas.toDataURL();
+    } catch (e) {
+      return null;
+    }
+  }, [content]);
+
+  if (!barcodeSvg) return null;
+
+  const padding = rect.width * 0.05;
+  return (
+    <image
+      href={barcodeSvg}
+      x={padding}
+      y={padding}
+      width={rect.width - padding * 2}
+      height={rect.height - padding * 2}
+      preserveAspectRatio="none"
+    />
+  );
+});
+
 // ─── Types ─────────────────────────────────────────────────────
 
 type DragState = {
   elementId: string;
-  /** Current snapped grid position during drag */
   gridX: number;
   gridY: number;
-  /** Whether the current position is a valid drop target */
   isValid: boolean;
-  /** SVG-space offset from pointer to element origin */
   offsetX: number;
   offsetY: number;
 };
 
 type SvgCanvasProps = {
   state: GridState;
-  /** Called when an element is moved to a new grid position */
   onMoveElement?: (elementId: string, newX: number, newY: number) => void;
-  /** Called when an element is tapped (for selection/delete) */
   onSelectElement?: (elementId: string | null) => void;
-  /** Currently selected element ID */
   selectedElementId?: string | null;
-  /** Called when user taps an empty cell (for placement mode) */
   onTapCell?: (col: number, row: number) => void;
-  /** If set, show placement ghost at cursor for this element shape */
   placementGhost?: { w: number; h: number } | null;
-  /** Whether the canvas is in line drawing mode */
   isLineDrawingMode?: boolean;
-  /** Called when a line is successfully drawn */
   onAddLine?: (x1: number, y1: number, x2: number, y2: number) => void;
 };
 
 // ─── Helpers ───────────────────────────────────────────────────
 
-/** Convert a mouse/touch event to SVG-space coordinates */
 function eventToSvgPoint(
   e: React.MouseEvent | React.TouchEvent,
   svgEl: SVGSVGElement
@@ -67,7 +128,7 @@ function eventToSvgPoint(
   return { x: transformed.x, y: transformed.y };
 }
 
-// ─── Component ─────────────────────────────────────────────────
+// ─── Main Component ────────────────────────────────────────────
 
 export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
   (
@@ -105,13 +166,11 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
       [state.gridResolution, state.aspectRatio, state.gridSpacing]
     );
 
-    // ── Grid overlay lines ──
     const gridLines = useMemo(() => {
       const lines: React.ReactElement[] = [];
       const { cellSize, spacing, cols, rows, width, height } = dims;
       const step = cellSize + spacing;
 
-      // Main grid lines
       for (let c = 0; c <= cols; c++) {
         const x = c * step + spacing / 2;
         lines.push(
@@ -129,11 +188,9 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
         );
       }
 
-      // Sub-grid dots/lines for line drawing mode
       if (isLineDrawingMode) {
         for (let c = 0; c <= cols * 2; c++) {
           for (let r = 0; r <= rows * 2; r++) {
-            // Only draw centers if they aren't on main grid
             if (c % 2 === 0 && r % 2 === 0) continue;
             const x = spacing / 2 + (c / 2) * step;
             const y = spacing / 2 + (r / 2) * step;
@@ -153,11 +210,9 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
       return lines;
     }, [dims, state.primaryColor, isLineDrawingMode]);
 
-    // ── Drag start ──
     const handlePointerDown = useCallback(
       (e: React.MouseEvent | React.TouchEvent, element: ElementNode) => {
         e.stopPropagation();
-        // Prevent text selection during drag
         e.preventDefault();
 
         const svg = internalRef.current;
@@ -182,7 +237,6 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
       [dims]
     );
 
-    // ── Drag move ──
     const handlePointerMove = useCallback(
       (e: React.MouseEvent | React.TouchEvent) => {
         const svg = internalRef.current;
@@ -190,14 +244,12 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
         const pt = eventToSvgPoint(e, svg);
         if (!pt) return;
 
-        // Handle line drawing
         if (isLineDrawingMode && lineDrawingStart) {
           const sub = pixelToSubGrid(pt.x, pt.y, dims);
           setLineDrawingCurrent(sub);
           return;
         }
 
-        // Handle placement ghost hover
         if (placementGhost && !drag) {
           const cell = pixelToGrid(pt.x, pt.y, dims);
           setHoverCell(cell);
@@ -207,7 +259,6 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
         if (!drag) return;
         e.preventDefault();
 
-        // Check if pointer has moved enough to count as drag
         if (dragStartPos.current) {
           const dx = pt.x - dragStartPos.current.x;
           const dy = pt.y - dragStartPos.current.y;
@@ -221,7 +272,6 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
         const element = state.elements.find((el) => el.id === drag.elementId);
         if (!element) return;
 
-        // Snap pointer to grid
         const isLine = element.type === 'line';
         const cell = isLine 
           ? pixelToSubGrid(pt.x - drag.offsetX, pt.y - drag.offsetY, dims)
@@ -261,13 +311,11 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
       }
     }, [isLineDrawingMode, dims, onSelectElement]);
 
-    // ── Drag end ──
     const handlePointerUp = useCallback(
       (e: React.MouseEvent | React.TouchEvent) => {
         if (isLineDrawingMode && lineDrawingStart && lineDrawingCurrent) {
           const dx = lineDrawingCurrent.col - lineDrawingStart.col;
           const dy = lineDrawingCurrent.row - lineDrawingStart.row;
-          // Ensure it's not a zero-length line
           if ((Math.abs(dx) > 0 || Math.abs(dy) > 0) && onAddLine) {
             onAddLine(
               lineDrawingStart.col,
@@ -289,7 +337,6 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
             }
           }
 
-          // If barely moved, treat as a tap
           if (!hasMoved.current) {
             const svg = internalRef.current;
             if (svg) {
@@ -307,7 +354,6 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
           return;
         }
 
-        // Handle placement ghost tap
         if (placementGhost && onTapCell) {
           const svg = internalRef.current;
           if (!svg) return;
@@ -318,24 +364,20 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
           return;
         }
 
-        // Tapped on background: deselect
         if (onSelectElement) {
           onSelectElement(null);
         }
       },
-      [drag, dims, state.elements, onMoveElement, onSelectElement, selectedElementId, placementGhost, onTapCell, isLineDrawingMode, lineDrawingStart, lineDrawingCurrent, onAddLine]
+      [drag, dims, state.elements, onMoveElement, onSelectElement, placementGhost, onTapCell, isLineDrawingMode, lineDrawingStart, lineDrawingCurrent, onAddLine]
     );
 
-    // ── Leave ──
     const handlePointerLeave = useCallback(() => {
       setHoverCell(null);
     }, []);
 
-    // ── Render element helper ──
     const renderElement = (element: ElementNode, isDragGhost = false) => {
       const isBeingDragged = drag?.elementId === element.id && hasMoved.current;
 
-      // If this element is being dragged, render it at the drag position
       const displayElement = isBeingDragged && !isDragGhost
         ? { ...element, x: drag!.gridX, y: drag!.gridY }
         : element;
@@ -348,48 +390,25 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
         <g
           key={isDragGhost ? `ghost-${element.id}` : element.id}
           transform={`translate(${rect.x}, ${rect.y})`}
-          data-element-id={isDragGhost ? undefined : element.id}
           style={{
             cursor: isDragGhost ? 'default' : drag ? 'grabbing' : 'grab',
             opacity,
-            transition: isBeingDragged || isDragGhost ? 'none' : 'transform 0.15s ease',
           }}
-          onMouseDown={
-            isDragGhost ? undefined : (e) => handlePointerDown(e, element)
-          }
-          onTouchStart={
-            isDragGhost ? undefined : (e) => handlePointerDown(e, element)
-          }
+          onMouseDown={isDragGhost ? undefined : (e) => handlePointerDown(e, element)}
+          onTouchStart={isDragGhost ? undefined : (e) => handlePointerDown(e, element)}
         >
-          {/* Transparent hit area for easier dragging/selection */}
           {!isDragGhost && (
             <rect
-              x={0}
-              y={0}
-              width={rect.width}
-              height={rect.height}
-              fill="transparent"
-              pointerEvents="all"
-              data-export-ignore="true"
-            />
+              x={0} y={0} width={rect.width} height={rect.height}
+              fill="transparent" pointerEvents="all" data-export-ignore="true" />
           )}
 
-          {/* Selection highlight */}
           {isSelected && (
             <rect
-              x={-4}
-              y={-4}
-              width={rect.width + 8}
-              height={rect.height + 8}
-              rx={6}
-              fill="none"
-              stroke={state.primaryColor}
-              strokeWidth={2}
-              strokeDasharray="8 4"
-              strokeOpacity={0.5}
-              style={{ pointerEvents: 'none' }}
-              data-export-ignore="true"
-            />
+              x={-4} y={-4} width={rect.width + 8} height={rect.height + 8}
+              rx={6} fill="none" stroke={state.primaryColor} strokeWidth={2}
+              strokeDasharray="8 4" strokeOpacity={0.5} style={{ pointerEvents: 'none' }}
+              data-export-ignore="true" />
           )}
 
           {element.type === 'icon' && (() => {
@@ -398,20 +417,12 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
             const padding = Math.min(rect.width, rect.height) * 0.12;
             return (
               <svg
-                x={padding} y={padding}
-                width={rect.width - padding * 2}
-                height={rect.height - padding * 2}
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke={state.primaryColor}
-                strokeWidth={state.strokeWidth}
-                strokeLinecap="round"
-                strokeLinejoin="round"
+                x={padding} y={padding} width={rect.width - padding * 2} height={rect.height - padding * 2}
+                viewBox="0 0 24 24" fill="none" stroke={state.primaryColor} strokeWidth={state.strokeWidth}
+                strokeLinecap="round" strokeLinejoin="round"
               >
                 {icon.paths.map((d, i) => <path key={i} d={d} />)}
-                {icon.extras && (
-                  <g dangerouslySetInnerHTML={{ __html: icon.extras }} />
-                )}
+                {icon.extras && <g dangerouslySetInnerHTML={{ __html: icon.extras }} />}
               </svg>
             );
           })()}
@@ -420,12 +431,8 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
             const isDown = element.content.includes('down');
             return (
               <line
-                x1={0} y1={isDown ? 0 : rect.height}
-                x2={rect.width} y2={isDown ? rect.height : 0}
-                stroke={state.primaryColor}
-                strokeWidth={state.strokeWidth}
-                strokeLinecap="round"
-              />
+                x1={0} y1={isDown ? 0 : rect.height} x2={rect.width} y2={isDown ? rect.height : 0}
+                stroke={state.primaryColor} strokeWidth={state.lineThickness} strokeLinecap="round" />
             );
           })()}
 
@@ -433,111 +440,72 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
             const lines = element.content.split('\n').slice(0, 3);
             const lineCount = lines.length;
             const maxChars = Math.max(...lines.map((l) => l.length), 1);
-            
             const padding = rect.width * 0.02;
             const availW = rect.width - padding * 2;
             const availH = rect.height - padding * 2;
-            
-            const charWidthRatio = 0.72; // Increased for safety with wide proportional fonts
+            const charWidthRatio = 0.72;
             const maxByWidth = availW / (maxChars * charWidthRatio);
-            
-            // Each line takes 1 unit of height + some leading
             const lineLeading = 1.1;
             const maxByHeight = availH / (lineCount * lineLeading);
             const fontSize = Math.min(maxByWidth, maxByHeight);
             const lineHeight = fontSize * lineLeading;
-            
             const align = element.align || 'center';
             const textX = align === 'left' ? padding : align === 'right' ? rect.width - padding : rect.width / 2;
             const textAnchor = align === 'left' ? 'start' : align === 'right' ? 'end' : 'middle';
             
             return (
               <text
-                x={textX}
-                y={rect.height / 2 - (lineCount - 1) * lineHeight / 2}
-                textAnchor={textAnchor}
-                dominantBaseline="central"
-                fill={state.primaryColor}
-                fontFamily={state.fontFamily}
-                fontSize={fontSize}
-                fontWeight={700}
-                letterSpacing="0.05em"
+                x={textX} y={rect.height / 2 - (lineCount - 1) * lineHeight / 2}
+                textAnchor={textAnchor} dominantBaseline="central" fill={state.primaryColor}
+                fontFamily={state.fontFamily} fontSize={fontSize} fontWeight={700} letterSpacing="0.05em"
                 textLength={maxChars * fontSize * charWidthRatio > availW ? availW : undefined}
                 lengthAdjust="spacingAndGlyphs"
               >
                 {lines.map((line, i) => (
-                  <tspan
-                    key={i}
-                    x={textX}
-                    dy={i === 0 ? 0 : lineHeight}
-                  >
-                    {line}
-                  </tspan>
+                  <tspan key={i} x={textX} dy={i === 0 ? 0 : lineHeight}>{line}</tspan>
                 ))}
               </text>
             );
           })()}
+
+          {element.type === 'qrcode' && (
+            <QrElement content={element.content} rect={rect} color={state.primaryColor} />
+          )}
+
+          {element.type === 'barcode' && (
+            <BarcodeElement content={element.content} rect={rect} color={state.primaryColor} />
+          )}
         </g>
       );
     };
 
-    // ── Compute drag ghost validity overlay ──
     const dragGhostOverlay = useMemo(() => {
       if (!drag || !hasMoved.current) return null;
       const element = state.elements.find((el) => el.id === drag.elementId);
       if (!element) return null;
-
-      const ghostRect = getElementRect(
-        { x: drag.gridX, y: drag.gridY, w: element.w, h: element.h },
-        dims
-      );
+      const ghostRect = getElementRect({ x: drag.gridX, y: drag.gridY, w: element.w, h: element.h }, dims);
 
       return (
         <rect
-          x={ghostRect.x}
-          y={ghostRect.y}
-          width={ghostRect.width}
-          height={ghostRect.height}
-          rx={4}
-          fill={drag.isValid ? state.primaryColor : '#FF4D6D'}
-          fillOpacity={drag.isValid ? 0.08 : 0.15}
-          stroke={drag.isValid ? state.primaryColor : '#FF4D6D'}
-          strokeWidth={2}
-          strokeOpacity={drag.isValid ? 0.4 : 0.6}
-          strokeDasharray={drag.isValid ? 'none' : '8 4'}
-          data-export-ignore="true"
-        />
+          x={ghostRect.x} y={ghostRect.y} width={ghostRect.width} height={ghostRect.height} rx={4}
+          fill={drag.isValid ? state.primaryColor : '#FF4D6D'} fillOpacity={drag.isValid ? 0.08 : 0.15}
+          stroke={drag.isValid ? state.primaryColor : '#FF4D6D'} strokeWidth={2} strokeOpacity={drag.isValid ? 0.4 : 0.6}
+          strokeDasharray={drag.isValid ? 'none' : '8 4'} data-export-ignore="true" />
       );
     }, [drag, dims, state.elements, state.primaryColor]);
 
-    // ── Placement ghost ──
     const placementOverlay = useMemo(() => {
       if (!placementGhost || !hoverCell) return null;
-      const candidate = {
-        x: hoverCell.col,
-        y: hoverCell.row,
-        w: placementGhost.w,
-        h: placementGhost.h,
-      };
+      const candidate = { x: hoverCell.col, y: hoverCell.row, w: placementGhost.w, h: placementGhost.h };
       const valid = isValidPlacement(candidate, dims, state.elements);
       const ghostRect = getElementRect(candidate, dims);
 
       return (
         <rect
-          x={ghostRect.x}
-          y={ghostRect.y}
-          width={ghostRect.width}
-          height={ghostRect.height}
-          rx={4}
-          fill={valid ? state.primaryColor : '#FF4D6D'}
-          fillOpacity={valid ? 0.1 : 0.15}
-          stroke={valid ? state.primaryColor : '#FF4D6D'}
-          strokeWidth={2}
-          strokeOpacity={valid ? 0.5 : 0.6}
-          strokeDasharray="6 3"
-          data-export-ignore="true"
-          style={{ pointerEvents: 'none' }}
-        />
+          x={ghostRect.x} y={ghostRect.y} width={ghostRect.width} height={ghostRect.height} rx={4}
+          fill={valid ? state.primaryColor : '#FF4D6D'} fillOpacity={valid ? 0.1 : 0.15}
+          stroke={valid ? state.primaryColor : '#FF4D6D'} strokeWidth={2} strokeOpacity={valid ? 0.5 : 0.6}
+          strokeDasharray="6 3" data-export-ignore="true" style={{ pointerEvents: 'none' }} />
       );
     }, [placementGhost, hoverCell, dims, state.elements, state.primaryColor]);
 
@@ -546,64 +514,33 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
         ref={setRefs}
         viewBox={`0 0 ${dims.width} ${dims.height}`}
         xmlns="http://www.w3.org/2000/svg"
-        style={{
-          width: '100%',
-          height: '100%',
-          display: 'block',
-          touchAction: 'none',
-        }}
-        onMouseMove={handlePointerMove}
-        onTouchMove={handlePointerMove}
-        onMouseUp={handlePointerUp}
-        onTouchEnd={handlePointerUp}
-        onMouseLeave={handlePointerLeave}
-        onMouseDown={handleBackgroundPointerDown}
+        style={{ width: '100%', height: '100%', display: 'block', touchAction: 'none' }}
+        onMouseMove={handlePointerMove} onTouchMove={handlePointerMove}
+        onMouseUp={handlePointerUp} onTouchEnd={handlePointerUp}
+        onMouseLeave={handlePointerLeave} onMouseDown={handleBackgroundPointerDown}
         onTouchStart={handleBackgroundPointerDown}
       >
-        {/* Background */}
-        <rect
-          x={0} y={0}
-          width={dims.width} height={dims.height}
-          fill={state.backgroundColor}
-        />
-
-        {/* Grid overlay */}
+        <rect x={0} y={0} width={dims.width} height={dims.height} fill={state.backgroundColor} />
         {gridLines}
-
-        {/* Drag ghost: original position shown as faded outline */}
         {drag && hasMoved.current && (() => {
           const element = state.elements.find((el) => el.id === drag.elementId);
           if (!element) return null;
           return renderElement(element, true);
         })()}
-
-        {/* Drag target overlay (valid/invalid) */}
         {dragGhostOverlay}
-
-        {/* Placement ghost */}
         {placementOverlay}
-
-        {/* Line drawing preview */}
         {isLineDrawingMode && lineDrawingStart && lineDrawingCurrent && (() => {
           const startX = dims.spacing / 2 + lineDrawingStart.col * (dims.cellSize + dims.spacing);
           const startY = dims.spacing / 2 + lineDrawingStart.row * (dims.cellSize + dims.spacing);
           const endX = dims.spacing / 2 + lineDrawingCurrent.col * (dims.cellSize + dims.spacing);
           const endY = dims.spacing / 2 + lineDrawingCurrent.row * (dims.cellSize + dims.spacing);
-          
           return (
             <line
               x1={startX} y1={startY} x2={endX} y2={endY}
-              stroke={state.primaryColor}
-              strokeWidth={state.strokeWidth}
-              strokeOpacity={0.6}
-              strokeLinecap="round"
-              strokeDasharray="4 4"
-              data-export-ignore="true"
-            />
+              stroke={state.primaryColor} strokeWidth={state.lineThickness}
+              strokeOpacity={0.6} strokeLinecap="round" strokeDasharray="4 4" data-export-ignore="true" />
           );
         })()}
-
-        {/* Elements */}
         {state.elements.map((element) => renderElement(element))}
       </svg>
     );

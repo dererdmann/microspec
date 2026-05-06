@@ -1,6 +1,6 @@
 // ─── Element Types ─────────────────────────────────────────────
 
-export type ElementType = 'icon' | 'text' | 'line';
+export type ElementType = 'icon' | 'text' | 'line' | 'qrcode' | 'barcode';
 
 export type ElementNode = {
   id: string;
@@ -89,6 +89,7 @@ export type GridState = {
   aspectRatio: AspectRatio;
   gridSpacing: number;
   strokeWidth: number;
+  lineThickness: number;
   primaryColor: string;
   backgroundColor: string;
   fontFamily: string;
@@ -100,6 +101,7 @@ export const DEFAULT_STATE: GridState = {
   aspectRatio: ASPECT_RATIOS[0], // 1:1
   gridSpacing: 16,
   strokeWidth: 2,
+  lineThickness: 2,
   primaryColor: '#E0E0E0',
   backgroundColor: '#0A0A0A',
   fontFamily: "'Inter', sans-serif",

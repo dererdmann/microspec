@@ -13,12 +13,16 @@ const TEXT_SIZES: { w: number; h: number; label: string }[] = [
   { w: 1, h: 1, label: '1×1' },
   { w: 2, h: 1, label: '2×1' },
   { w: 3, h: 1, label: '3×1' },
+  { w: 4, h: 1, label: '4×1' },
 ];
 
 export function AssetPicker({ isOpen, onClose, onSelect }: AssetPickerProps) {
-  const [tab, setTab] = useState<'icons' | 'text' | 'lines'>('icons');
+  const [tab, setTab] = useState<'icons' | 'text' | 'lines' | 'utility'>('icons');
   const [textInput, setTextInput] = useState('');
   const [textSize, setTextSize] = useState(TEXT_SIZES[1]); // default 2×1
+  const [qrInput, setQrInput] = useState('');
+  const [qrSize, setQrSize] = useState(2); // default 2×2
+  const [barcodeInput, setBarcodeInput] = useState('');
 
   if (!isOpen) return null;
 
@@ -35,6 +39,20 @@ export function AssetPicker({ isOpen, onClose, onSelect }: AssetPickerProps) {
 
   const handleLineSelect = () => {
     onSelect('line', 'solid', 0, 0);
+  };
+
+  const handleQrSubmit = () => {
+    const value = qrInput.trim();
+    if (!value) return;
+    onSelect('qrcode', value, qrSize, qrSize);
+    setQrInput('');
+  };
+
+  const handleBarcodeSubmit = () => {
+    const value = barcodeInput.trim();
+    if (!value) return;
+    onSelect('barcode', value, 2, 1);
+    setBarcodeInput('');
   };
 
   return (
@@ -70,6 +88,12 @@ export function AssetPicker({ isOpen, onClose, onSelect }: AssetPickerProps) {
             onClick={() => setTab('lines')}
           >
             Lines
+          </button>
+          <button
+            className={`asset-picker__tab ${tab === 'utility' ? 'asset-picker__tab--active' : ''}`}
+            onClick={() => setTab('utility')}
+          >
+            Utility
           </button>
         </div>
 
@@ -196,6 +220,68 @@ export function AssetPicker({ isOpen, onClose, onSelect }: AssetPickerProps) {
               </button>
             </div>
           )}
+
+          {tab === 'utility' && (
+            <div className="asset-picker__utility-form">
+              {/* QR Code Section */}
+              <div className="utility-section">
+                <h4 className="utility-section__title">QR Code</h4>
+                <div className="asset-picker__size-chips" style={{ marginBottom: 'var(--space-sm)' }}>
+                  {[1, 2].map((s) => (
+                    <button
+                      key={s}
+                      className={`chip ${qrSize === s ? 'chip--active' : ''}`}
+                      onClick={() => setQrSize(s)}
+                    >
+                      {s}×{s}
+                    </button>
+                  ))}
+                </div>
+                <div className="asset-picker__text-input-row">
+                  <input
+                    type="text"
+                    className="asset-picker__text-input"
+                    placeholder="Link or text"
+                    value={qrInput}
+                    onChange={(e) => setQrInput(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleQrSubmit()}
+                  />
+                  <button
+                    className="btn btn--primary"
+                    onClick={handleQrSubmit}
+                    disabled={!qrInput.trim()}
+                  >
+                    Place
+                  </button>
+                </div>
+              </div>
+
+              <div className="divider" style={{ margin: 'var(--space-md) 0', opacity: 0.1, borderTop: '1px solid currentColor' }} />
+
+              {/* Barcode Section */}
+              <div className="utility-section">
+                <h4 className="utility-section__title">Barcode</h4>
+                <div className="asset-picker__text-input-row">
+                  <input
+                    type="text"
+                    className="asset-picker__text-input"
+                    placeholder="Numbers only"
+                    value={barcodeInput}
+                    onChange={(e) => setBarcodeInput(e.target.value.replace(/[^0-9]/g, ''))}
+                    onKeyDown={(e) => e.key === 'Enter' && handleBarcodeSubmit()}
+                    maxLength={13}
+                  />
+                  <button
+                    className="btn btn--primary"
+                    onClick={handleBarcodeSubmit}
+                    disabled={!barcodeInput.trim()}
+                  >
+                    Place
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Footer hint */}
@@ -205,7 +291,9 @@ export function AssetPicker({ isOpen, onClose, onSelect }: AssetPickerProps) {
               ? 'Tap an icon to place it on the grid'
               : tab === 'text'
               ? 'Choose size, enter text, then place on grid'
-              : 'Switch to line tool to draw lines directly'}
+              : tab === 'lines'
+              ? 'Switch to line tool to draw lines directly'
+              : 'Generate QR codes or barcodes'}
           </span>
         </div>
       </div>
