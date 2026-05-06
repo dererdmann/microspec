@@ -325,7 +325,10 @@ export default function App() {
     : null;
 
   return (
-    <div className={`app ${sheetOpen ? 'app--sheet-open' : ''}`}>
+    <div 
+      className={`app ${sheetOpen ? 'app--sheet-open' : ''}`}
+      style={{ '--accent': state.primaryColor } as React.CSSProperties}
+    >
       {/* Header */}
       <header className="header">
         <div className="header__brand">

@@ -22,10 +22,6 @@
   --text-secondary: rgba(255, 255, 255, 0.5);
   --text-muted: rgba(255, 255, 255, 0.28);
 
-  /* Accent */
-  --accent: #845EF7;
-  --accent-glow: rgba(132, 94, 247, 0.3);
-
   /* Typography */
   --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
 
@@ -88,6 +84,8 @@ body {
 /* ─── App Layout ────────────────────────────────────────────── */
 
 .app {
+  --accent: #845EF7;
+  --accent-glow: color-mix(in srgb, var(--accent), transparent 97%);
   display: flex;
   flex-direction: column;
   height: 100dvh;
@@ -141,8 +139,13 @@ body {
 }
 
 @keyframes pulse-text {
-  from { opacity: 0.5; }
-  to { opacity: 1; }
+  from {
+    opacity: 0.5;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 /* ─── Canvas Area ───────────────────────────────────────────── */
@@ -156,14 +159,15 @@ body {
   overflow: hidden;
   /* Subtle gradient background */
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(132, 94, 247, 0.03) 0%, transparent 60%),
+    radial-gradient(ellipse at 50% 0%, var(--accent-glow) 0%, transparent 96%),
     var(--bg-app);
 }
 
 .canvas-container {
   width: 100%;
   max-width: 500px;
-  max-height: calc(100dvh - 48px - 60px - 32px); /* header + sheet handle + padding */
+  max-height: calc(100dvh - 48px - 60px - 32px);
+  /* header + sheet handle + padding */
   border-radius: var(--radius-md);
   overflow: hidden;
   box-shadow:
@@ -181,7 +185,8 @@ body {
 /* ─── Bottom Sheet ──────────────────────────────────────────── */
 
 .bottom-sheet {
-  position: relative; /* Change from fixed to relative to affect layout */
+  position: relative;
+  /* Change from fixed to relative to affect layout */
   width: 100%;
   max-width: 480px;
   margin: 0 auto;
@@ -194,14 +199,16 @@ body {
   border-top: 1px solid var(--border-medium);
   border-radius: var(--radius-xl) var(--radius-xl) 0 0;
   flex-shrink: 0;
-  height: 60px; /* Closed height */
+  height: 60px;
+  /* Closed height */
   overflow: hidden;
   transition: height var(--duration-normal) var(--ease-out);
   will-change: height;
 }
 
 .app--sheet-open .bottom-sheet {
-  height: 55dvh; /* Open height */
+  height: 55dvh;
+  /* Open height */
 }
 
 .bottom-sheet--open {
@@ -248,7 +255,7 @@ body {
 
   /* Custom scrollbar */
   scrollbar-width: thin;
-  scrollbar-color: rgba(255,255,255,0.1) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
 }
 
 .bottom-sheet__content::-webkit-scrollbar {
@@ -260,7 +267,7 @@ body {
 }
 
 .bottom-sheet__content::-webkit-scrollbar-thumb {
-  background: rgba(255,255,255,0.1);
+  background: rgba(255, 255, 255, 0.1);
   border-radius: var(--radius-full);
 }
 
@@ -452,11 +459,8 @@ body {
   inset: 0;
   z-index: -1;
   background:
-    repeating-conic-gradient(
-      rgba(255,255,255,0.06) 0% 25%,
-      transparent 0% 50%
-    )
-    50% / 8px 8px;
+    repeating-conic-gradient(rgba(255, 255, 255, 0.06) 0% 25%,
+      transparent 0% 50%) 50% / 8px 8px;
 }
 
 .color-swatch--active {
@@ -588,8 +592,8 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: var(--space-sm) var(--space-lg);
-  background: rgba(132, 94, 247, 0.12);
-  border-bottom: 1px solid rgba(132, 94, 247, 0.2);
+  background: color-mix(in srgb, var(--accent), transparent 88%);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent), transparent 80%);
   font-size: 0.72rem;
   color: var(--text-secondary);
   flex-shrink: 0;
@@ -671,6 +675,7 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
 .text-edit-bar__sizes {
   display: flex;
   align-items: center;
@@ -685,6 +690,7 @@ body {
   margin: 0 5px;
   flex-shrink: 0;
 }
+
 .text-edit-bar__size-btn {
   padding: 5px 10px;
   border-radius: var(--radius-sm);
@@ -743,6 +749,7 @@ body {
     transform: translateY(100%);
     opacity: 0.5;
   }
+
   to {
     transform: translateY(0);
     opacity: 1;
@@ -961,6 +968,7 @@ body {
     opacity: 0;
     transform: translateY(4px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -971,11 +979,25 @@ body {
   animation: fadeIn var(--duration-normal) var(--ease-out) both;
 }
 
-.controls-section:nth-child(1) { animation-delay: 0ms; }
-.controls-section:nth-child(2) { animation-delay: 50ms; }
-.controls-section:nth-child(3) { animation-delay: 100ms; }
-.controls-section:nth-child(4) { animation-delay: 150ms; }
-.controls-section:nth-child(5) { animation-delay: 200ms; }
+.controls-section:nth-child(1) {
+  animation-delay: 0ms;
+}
+
+.controls-section:nth-child(2) {
+  animation-delay: 50ms;
+}
+
+.controls-section:nth-child(3) {
+  animation-delay: 100ms;
+}
+
+.controls-section:nth-child(4) {
+  animation-delay: 150ms;
+}
+
+.controls-section:nth-child(5) {
+  animation-delay: 200ms;
+}
 
 /* ─── Media Queries ─────────────────────────────────────────── */
 
@@ -1001,6 +1023,7 @@ body {
     padding-bottom: calc(var(--space-2xl) + env(safe-area-inset-bottom));
   }
 }
+
 /* ─── Grid Notification ───────────────────────────────────────── */
 
 .grid-notification {
@@ -1019,8 +1042,15 @@ body {
 }
 
 @keyframes slideDownFade {
-  from { opacity: 0; transform: translateY(-8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* ─── Selection Ambiguity Menu ───────────────────────────────── */
@@ -1046,8 +1076,15 @@ body {
 }
 
 @keyframes scaleIn {
-  from { opacity: 0; transform: scale(0.9); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .ambiguity-menu__header {
