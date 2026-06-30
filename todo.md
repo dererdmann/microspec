@@ -36,5 +36,13 @@ implement a presets menu what the tool on opening chooses randomly from to have 
 color picker for backgeound and stroke color besides the preset colors what should stay
 a info section or description with seo optimized content, og image, things like that to publish it
 
+add the following font options: 
+-42 dots sans light & bold
+-ibm plex mono thin &regular
+-special gothic expanded 
+-insturment serif italic & regular
+-Pinyon script regular
+
+
 maybe
 tutorial section? 
