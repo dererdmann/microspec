@@ -16,6 +16,7 @@ components to add:
 -serial number component: basically a text component prefilled with random serial number looking text
 -random geo coordinates (maybe even from choosable places e.g. inut adress and it converts to the geo coordinates)
 -halftone dots filling different size rectangles with patterns (voronoi or perlin noise)
+-pixel draw mode: choose a rectangle size and use mouse or tocuchscreen to draw preferably low pixel style to maintain aestehtic 
 
 
 effects to add:
