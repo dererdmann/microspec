@@ -164,7 +164,7 @@ export function InfoSheet({ isOpen, onClose }: InfoSheetProps) {
               <ExternalLink size={12} />
             </a>
             <a
-              href="https://github.com/dererdmann/micro_graphics_editor"
+              href="https://github.com/dererdmann/microspec"
               target="_blank"
               rel="noreferrer"
               className="info-link"

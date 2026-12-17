@@ -9,7 +9,7 @@
 - **Name**: MicroSpec (MicroSpec — Grid-Driven Micro Graphics & Spec Plate Generator)
 - **URL**: `https://microspec.dirk-lankamp.com/`
 - **Author**: Dirk Lankamp (`https://dirk-lankamp.com/`)
-- **Source Code**: `https://github.com/dererdmann/micro_graphics_editor`
+- **Source Code**: `https://github.com/dererdmann/microspec`
 - **Category**: Online Vector & Micro Graphics Editor / Design Tool
 - **Platform**: Web Browser (responsive mobile-first studio + desktop side inspector; PWA-capable)
 - **Cost**: Free, no account, no watermark

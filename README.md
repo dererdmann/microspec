@@ -4,6 +4,7 @@
 
 - **Live Studio**: [microspec.dirk-lankamp.com](https://microspec.dirk-lankamp.com/)
 - **Portfolio**: [dirk-lankamp.com](https://dirk-lankamp.com/)
+- **Source Repository**: [github.com/dererdmann/microspec](https://github.com/dererdmann/microspec)
 - **AI Documentation**: [`/llms.txt`](./public/llms.txt) · [`/llms-full.txt`](./public/llms-full.txt)
 
 ![MicroSpec OpenGraph Preview](./public/og-image.png)
@@ -41,3 +42,7 @@ npm run preview
 - **SVG Canvas Engine** with deterministic seeded procedural generators (`prng.ts`, `gridEngine.ts`, `composer.ts`)
 - **Client-Side Codecs**: `qrcode`, `bwip-js`, HTML5 Canvas 3× export pipeline
 - **Zero backend**: All state and presets are persisted locally in `localStorage`.
+
+## License
+
+MIT — see [LICENSE](./LICENSE).
