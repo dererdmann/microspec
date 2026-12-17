@@ -56,7 +56,7 @@ export const PRESETS: Preset[] = [
         { id: 'p1_12', type: 'measurement', content: 'SCALE', x: 3, y: 3, w: 3, h: 1, container: 'none', tone: 'primary', seed: 112, props: { unit: 'MM', orientation: 'horizontal' } },
         { id: 'p1_13', type: 'geo', content: '35.6762° N / 139.6503° E', x: 0, y: 4, w: 2, h: 1, align: 'left', container: 'none', tone: 'muted', seed: 113 },
         { id: 'p1_14', type: 'waveform', content: 'OSC', x: 2, y: 4, w: 2, h: 1, container: 'outline', tone: 'primary', seed: 114, props: { waveStyle: 'bars' } },
-        { id: 'p1_15', type: 'qrcode', content: 'https://microspec.app/spec01', x: 4, y: 4, w: 2, h: 2, container: 'outline', tone: 'primary', seed: 115 },
+        { id: 'p1_15', type: 'qrcode', content: 'https://microspec.dirk-lankamp.com/spec01', x: 4, y: 4, w: 2, h: 2, container: 'outline', tone: 'primary', seed: 115 },
         { id: 'p1_16', type: 'barcode', content: '4902778120', x: 0, y: 5, w: 4, h: 1, container: 'none', tone: 'primary', seed: 116, props: { showLabel: true } },
       ],
     },

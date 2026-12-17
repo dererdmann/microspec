@@ -2,7 +2,8 @@
 
 **MicroSpec** is a free, browser-based micro graphics studio for designing industrial spec plates, Swiss editorial labels, telemetry HUDs, logistics stickers, scannable QR/barcodes, and textured print proofs on a precision modular grid.
 
-- **Live Studio**: [microspec.app](https://microspec.app/)
+- **Live Studio**: [microspec.dirk-lankamp.com](https://microspec.dirk-lankamp.com/)
+- **Portfolio**: [dirk-lankamp.com](https://dirk-lankamp.com/)
 - **AI Documentation**: [`/llms.txt`](./public/llms.txt) · [`/llms-full.txt`](./public/llms-full.txt)
 
 ![MicroSpec OpenGraph Preview](./public/og-image.png)

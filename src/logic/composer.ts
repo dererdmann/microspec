@@ -273,7 +273,7 @@ function buildSpecPlate(board: BoardAllocator, rng: () => number): void {
       });
       board.tryPlace({
         type: 'qrcode',
-        content: `https://microspec.app/${title.toLowerCase()}`,
+        content: `https://microspec.dirk-lankamp.com/${title.toLowerCase()}`,
         x: cols - 1,
         y: bottomY,
         w: 1,

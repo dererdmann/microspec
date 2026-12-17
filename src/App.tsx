@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowUpRight,
   ChevronDown,
   ChevronUp,
   Download,
@@ -878,6 +879,16 @@ export default function App() {
             <circle cx="17.5" cy="17.5" r="3.5" />
           </svg>
           <h1 className="topbar__title">MicroSpec</h1>
+          <a
+            href="https://dirk-lankamp.com/"
+            className="topbar__byline"
+            title="Back to Dirk Lankamp portfolio"
+          >
+            <span className="topbar__byline-sep" aria-hidden="true">/</span>
+            <span className="topbar__byline-full">by Dirk Lankamp</span>
+            <span className="topbar__byline-short">dl</span>
+            <ArrowUpRight size={11} aria-hidden="true" />
+          </a>
         </div>
 
         <div className="topbar__actions">

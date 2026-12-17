@@ -6,9 +6,10 @@ MicroSpec runs 100% client-side in modern desktop and mobile browsers with zero 
 
 ## Primary Links
 
-- [MicroSpec Web Studio](https://microspec.app/): Interactive grid-driven micro graphics editor
-- [Full AI Reference Documentation](https://microspec.app/llms-full.txt): Exhaustive catalog of all 15 modules, 8 presets, 6 archetypes, 9 fonts, 6 finishes, and export specs
+- [MicroSpec Web Studio](https://microspec.dirk-lankamp.com/): Interactive grid-driven micro graphics editor
+- [Full AI Reference Documentation](https://microspec.dirk-lankamp.com/llms-full.txt): Exhaustive catalog of all 15 modules, 8 presets, 6 archetypes, 9 fonts, 6 finishes, and export specs
 - [Source Repository](https://github.com/dererdmann/micro_graphics_editor): Open-source React + TypeScript + Vite codebase
+- [Portfolio](https://dirk-lankamp.com/): Created by Dirk Lankamp
 
 ## Key Capabilities
 

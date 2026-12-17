@@ -105,6 +105,49 @@ body {
   line-height: 1;
 }
 
+.topbar__byline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--text-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 150ms ease;
+}
+
+.topbar__byline svg {
+  color: currentColor;
+  flex-shrink: 0;
+}
+
+.topbar__byline:hover {
+  color: var(--text-primary);
+}
+
+.topbar__byline-sep {
+  opacity: 0.45;
+  margin-right: 2px;
+}
+
+.topbar__byline-short {
+  display: none;
+}
+
+@media (max-width: 560px) {
+  .topbar__byline-full {
+    display: none;
+  }
+
+  .topbar__byline-short {
+    display: inline;
+  }
+}
+
 .topbar__actions {
   display: flex;
   align-items: center;
@@ -1748,6 +1791,7 @@ body {
 
 .info-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding-top: 8px;

@@ -146,6 +146,15 @@ export function InfoSheet({ isOpen, onClose }: InfoSheetProps) {
 
           <footer className="info-footer">
             <a
+              href="https://dirk-lankamp.com/"
+              target="_blank"
+              rel="noreferrer"
+              className="info-link"
+            >
+              <span>dirk-lankamp.com</span>
+              <ExternalLink size={12} />
+            </a>
+            <a
               href="/llms.txt"
               target="_blank"
               rel="noreferrer"

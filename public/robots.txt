@@ -35,8 +35,8 @@ Allow: /
 User-agent: Bytespider
 Allow: /
 
-Sitemap: https://microspec.app/sitemap.xml
+Sitemap: https://microspec.dirk-lankamp.com/sitemap.xml
 
 # AI-readable project documentation
-# https://microspec.app/llms.txt
-# https://microspec.app/llms-full.txt
+# https://microspec.dirk-lankamp.com/llms.txt
+# https://microspec.dirk-lankamp.com/llms-full.txt

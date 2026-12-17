@@ -181,7 +181,7 @@ export function DockAdd({
               type="button"
               className="module-tile"
               onClick={() =>
-                onQuickAdd('qrcode', 'https://microspec.app', 2, 2)
+                onQuickAdd('qrcode', 'https://microspec.dirk-lankamp.com', 2, 2)
               }
             >
               <QrCode size={18} />
