@@ -267,7 +267,7 @@ export const PRESETS: Preset[] = [
         { id: 'p6_6', type: 'serial', content: 'SN-0001-MONO', x: 4, y: 2, w: 2, h: 1, align: 'center', container: 'outline', tone: 'primary', seed: 606 },
         { id: 'p6_7', type: 'icon', content: 'GridMatrix', x: 0, y: 3, w: 2, h: 1, container: 'outline', tone: 'primary', seed: 607 },
         { id: 'p6_8', type: 'halftone', content: 'NOISE', x: 2, y: 3, w: 2, h: 2, container: 'outline', tone: 'primary', seed: 608, props: { halftonePattern: 'noise', halftoneDensity: 6 } },
-        { id: 'p6_9', type: 'progress', content: 'CORE', x: 4, y: 3, w: 2, h: 1, container: 'pill', tone: 'primary', seed: 609, props: { progress: 88, progressStyle: 'rail' } },
+        { id: 'p6_9', type: 'progress', content: 'CORE', x: 4, y: 3, w: 2, h: 1, container: 'pill', tone: 'primary', seed: 609, props: { progress: 74, progressStyle: 'rail' } },
         { id: 'p6_10', type: 'icon', content: 'Concentric', x: 0, y: 4, w: 2, h: 1, container: 'brackets', tone: 'primary', seed: 610 },
         { id: 'p6_11', type: 'qrcode', content: 'MONOLITH-CORE', x: 4, y: 4, w: 2, h: 2, container: 'filled', tone: 'primary', seed: 611 },
         { id: 'p6_12', type: 'barcode', content: '1010101010', x: 0, y: 5, w: 4, h: 1, container: 'outline', tone: 'primary', seed: 612, props: { showLabel: false } },
