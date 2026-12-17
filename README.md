@@ -1,73 +1,42 @@
-# React + TypeScript + Vite
+# MicroSpec — Grid-Driven Micro Graphics Generator
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**MicroSpec** is a free, browser-based micro graphics studio for designing industrial spec plates, Swiss editorial labels, telemetry HUDs, logistics stickers, scannable QR/barcodes, and textured print proofs on a precision modular grid.
 
-Currently, two official plugins are available:
+- **Live Studio**: [microspec.app](https://microspec.app/)
+- **AI Documentation**: [`/llms.txt`](./public/llms.txt) · [`/llms-full.txt`](./public/llms-full.txt)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+![MicroSpec OpenGraph Preview](./public/og-image.png)
 
-## React Compiler
+## Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **15 Snap-to-Grid Modules**: 49 custom SVG icons (including `2×1` and `3×1` wide marks), typography labels, rule lines, scannable QR codes (`qrcode`), Code128 barcodes (`bwip-js`), datum date stamps, calibrated measurement rulers, waveforms, progress bars, radar charts, serial numbers, geo coordinates, procedural halftone dot fields, CMYK/mono print calibration strips, and an interactive 8×8 pixel draw pad.
+- **Smart Remix & Presets**: 8 curated starter presets (*Field Spec 01*, *Acid Editorial*, *Tokyo Transit*, *Signal Telemetry*, *Atelier Script*, *Monolith Bento*, *Cobalt Blueprint*, *Phosphor CRT*), 6 procedural composition archetypes, and local custom preset saving.
+- **Typography & Print Styling**: 9 curated Google Font families (*42dot Sans*, *IBM Plex Mono*, *Special Gothic Expanded One*, *Instrument Serif*, *Pinyon Script*, *Space Grotesk*, *Inter*, *JetBrains Mono*, *Silkscreen*), 5 aspect ratios, 3 grid densities, 6 grid guide styles, custom color pickers, and optional print crop marks.
+- **6 Surface Finishes**: Paper, Film Grain, Holographic Foil, CRT Scanlines, Brushed Aluminum, and Concrete Stencil.
+- **4 Export Pipelines**:
+  - **PNG — Full Graphic (3×)**: High-resolution raster with background & active surface finish.
+  - **PNG — Transparent (3×)**: Crisp foreground graphics only (no background or texture overlay).
+  - **JPG — Print Proof (3×)**: Compressed print-ready raster with finish.
+  - **SVG — Pure Vector**: Editable vector paths for Figma, Illustrator, and cutters.
 
-## Expanding the ESLint configuration
+## Local Development
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+### Build & Lint
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm run build
+npm run lint
+npm run preview
 ```
+
+## Tech Stack
+
+- **React 19** + **TypeScript** + **Vite 8**
+- **SVG Canvas Engine** with deterministic seeded procedural generators (`prng.ts`, `gridEngine.ts`, `composer.ts`)
+- **Client-Side Codecs**: `qrcode`, `bwip-js`, HTML5 Canvas 3× export pipeline
+- **Zero backend**: All state and presets are persisted locally in `localStorage`.

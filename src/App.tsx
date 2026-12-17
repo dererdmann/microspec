@@ -1,767 +1,1195 @@
-import { useState, useRef, useCallback } from 'react';
-import type { GridState, AspectRatio, ElementType, ElementNode } from './types/state';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  DEFAULT_STATE,
-  ASPECT_RATIOS,
-  FONT_OPTIONS,
-  PRIMARY_COLORS,
-  BG_COLORS,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  Eye,
+  Grid2x2,
+  Info,
+  Layers,
+  Plus,
+  Redo2,
+  SlidersHorizontal,
+  Sparkles,
+  Undo2,
+  X,
+} from 'lucide-react';
+import type {
+  AspectRatio,
+  ColorPalette,
+  CompositeType,
+  CompositionArchetype,
+  ElementNode,
+  ElementProps,
+  ElementType,
+  GridDensity,
+  GridState,
 } from './types/state';
-import { SvgCanvas } from './components/SvgCanvas';
+import { DEFAULT_STATE } from './types/state';
+import type { Preset } from './data/presets';
 import {
-  BottomSheet,
-  SliderControl,
-  ColorSwatches,
-  ChipSelector,
-} from './components/Controls';
-import { AssetPicker } from './components/AssetPicker';
-import { randomizeGrid } from './logic/randomizer';
-import { downloadSvg, exportImage } from './logic/exportPipeline';
+  PRESETS,
+  deleteUserPreset,
+  loadUserPresets,
+  saveUserPreset,
+} from './data/presets';
+import { TEXTURE_DEFS } from './data/textures';
 import {
-  isValidPlacement,
-  getCanvasDimensions,
+  COMPOSITE_DEFS,
+  buildCompositeGraphicState,
+  getCompositeDef,
+} from './data/composites';
+import {
+  findBestSlot,
   findResizePosition,
-  canResizeCanvas,
+  getCanvasDimensions,
+  getGridCounts,
+  isValidPlacement,
+  reflowElementsForGrid,
 } from './logic/gridEngine';
+import { composeGrid, nextPalette, shuffleLayout } from './logic/composer';
+import { randomSeed } from './logic/prng';
+import {
+  downloadSvg,
+  exportCompositeImage,
+  exportImage,
+} from './logic/exportPipeline';
+import { SvgCanvas } from './components/SvgCanvas';
+import { CompositeStage } from './components/CompositeStage';
+import { DockAdd } from './components/DockAdd';
+import { DockEdit } from './components/DockEdit';
+import { DockStyle } from './components/DockStyle';
+import { DockPresets } from './components/DockPresets';
+import { ExportSheet } from './components/ExportSheet';
+import { InfoSheet } from './components/InfoSheet';
 
-// ─── UID Generator ─────────────────────────────────────────────
+// ─── Constants & Storage ───────────────────────────────────────
 
-let _uid = 0;
+const STORAGE_KEY = 'microspec_state_v2';
+const MAX_HISTORY = 40;
+
+type DockTab = 'add' | 'edit' | 'style' | 'presets';
+
+type HistoryState = {
+  state: GridState;
+  past: GridState[];
+  future: GridState[];
+};
+
+let _uidSeq = 0;
 function uid(): string {
-  return `el_${Date.now()}_${_uid++}`;
+  return `el_${Date.now().toString(36)}_${(_uidSeq++).toString(36)}`;
+}
+
+function getInitialState(): GridState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<GridState>;
+      if (
+        parsed &&
+        parsed.aspectRatio &&
+        typeof parsed.aspectRatio.id === 'string' &&
+        typeof parsed.gridDensity === 'number' &&
+        Array.isArray(parsed.elements)
+      ) {
+        const validTexture =
+          parsed.texture && parsed.texture in TEXTURE_DEFS
+            ? parsed.texture
+            : DEFAULT_STATE.texture;
+        const validComposite: CompositeType =
+          parsed.composite &&
+          parsed.composite !== 'none' &&
+          parsed.composite in COMPOSITE_DEFS
+            ? parsed.composite
+            : 'none';
+        return {
+          ...DEFAULT_STATE,
+          ...parsed,
+          texture: validTexture,
+          composite: validComposite,
+        };
+      }
+    }
+  } catch {
+    // Fall back to curated preset
+  }
+
+  const starter = PRESETS[Math.floor(Math.random() * PRESETS.length)];
+  return structuredClone(starter.state);
 }
 
 // ─── App ───────────────────────────────────────────────────────
 
 export default function App() {
-  const [state, setState] = useState<GridState>(() => {
-    const initial = { ...DEFAULT_STATE };
-    initial.elements = randomizeGrid(initial);
-    return initial;
-  });
+  const [history, setHistory] = useState<HistoryState>(() => ({
+    state: getInitialState(),
+    past: [],
+    future: [],
+  }));
+  const state = history.state;
 
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [exportingFormat, setExportingFormat] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<DockTab>('presets');
+  const [dockOpen, setDockOpen] = useState(true);
   const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
-  const [pickerOpen, setPickerOpen] = useState(false);
+  const [targetCell, setTargetCell] = useState<{ col: number; row: number } | null>(null);
   const [isLineMode, setIsLineMode] = useState(false);
-  const [placementPending, setPlacementPending] = useState<{
-    type: ElementType;
-    content: string;
-    w: number;
-    h: number;
-  } | null>(null);
-
-  const [notification, setNotification] = useState<string | null>(null);
-  const [selectionAmbiguity, setSelectionAmbiguity] = useState<{
-    elements: ElementNode[];
-    x: number;
-    y: number;
-  } | null>(null);
-  const notificationTimer = useRef<number | null>(null);
-
-  const showNotification = useCallback((msg: string) => {
-    setNotification(msg);
-    if (notificationTimer.current) window.clearTimeout(notificationTimer.current);
-    notificationTimer.current = window.setTimeout(() => {
-      setNotification(null);
-    }, 3000);
-  }, []);
+  const [archetype, setArchetype] = useState<CompositionArchetype>('auto');
+  const [userPresets, setUserPresets] = useState<Preset[]>(() => loadUserPresets());
+  const [exportOpen, setExportOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
+  const [exportingLabel, setExportingLabel] = useState<string | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [compositeView, setCompositeView] = useState<'composite' | 'flat'>('composite');
 
   const svgRef = useRef<SVGSVGElement>(null);
+  const compositeSvgRef = useRef<SVGSVGElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const toastTimer = useRef<number | null>(null);
+  const lastContinuousEdit = useRef<number>(0);
 
-  // ─── State Updater ───────────────────────────────────────────
+  const [stageBounds, setStageBounds] = useState<{ w: number; h: number }>({
+    w: 360,
+    h: 360,
+  });
 
-  const updateState = useCallback((patch: Partial<GridState>) => {
-    setState((prev) => ({ ...prev, ...patch }));
+  // ─── Toast Helper ────────────────────────────────────────────
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2600);
   }, []);
 
-  // ─── Element CRUD ────────────────────────────────────────────
+  // ─── Persistence ─────────────────────────────────────────────
 
-  const handleMoveElement = useCallback(
-    (elementId: string, newX: number, newY: number) => {
-      setState((prev) => ({
-        ...prev,
-        elements: prev.elements.map((el) =>
-          el.id === elementId ? { ...el, x: newX, y: newY } : el
-        ),
-      }));
-    },
-    []
-  );
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [state]);
 
-  const handleDeleteElement = useCallback(() => {
-    if (!selectedElementId) return;
-    setState((prev) => ({
-      ...prev,
-      elements: prev.elements.filter((el) => el.id !== selectedElementId),
-    }));
-    setSelectedElementId(null);
-  }, [selectedElementId]);
+  // ─── Responsive Stage Sizing ─────────────────────────────────
 
-  const handleSelectElement = useCallback((id: string | null) => {
-    setSelectedElementId(id);
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      const pad = rect.width >= 600 ? 36 : 20;
+      setStageBounds({
+        w: Math.max(120, rect.width - pad),
+        h: Math.max(120, rect.height - pad),
+      });
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
 
-  /** Live-edit text content of the selected element */
-  const handleEditTextContent = useCallback(
-    (newContent: string) => {
-      if (!selectedElementId) return;
-      setState((prev) => ({
-        ...prev,
-        elements: prev.elements.map((el) =>
-          el.id === selectedElementId ? { ...el, content: newContent.toUpperCase() } : el
-        ),
-      }));
-    },
-    [selectedElementId]
-  );
+  // ─── History Mutators ────────────────────────────────────────
 
-  /** Resize an element — tries all anchor positions to find space */
-  const handleResizeElement = useCallback(
-    (newW: number, newH: number) => {
-      if (!selectedElementId) return;
-      setState((prev) => {
-        const el = prev.elements.find((e) => e.id === selectedElementId);
-        if (!el) return prev;
-        if (el.w === newW && el.h === newH) return prev; // No change
-
-        const dims = getCanvasDimensions(prev);
-        const pos = findResizePosition(el, newW, newH, dims, prev.elements);
-
-        if (!pos) return prev; // No valid position found
-
+  const commitState = useCallback(
+    (updater: Partial<GridState> | ((prev: GridState) => GridState)) => {
+      setHistory((prev) => {
+        const next =
+          typeof updater === 'function'
+            ? updater(prev.state)
+            : { ...prev.state, ...updater };
         return {
-          ...prev,
-          elements: prev.elements.map((e) =>
-            e.id === selectedElementId
-              ? { ...e, x: pos.x, y: pos.y, w: newW, h: newH }
-              : e
-          ),
+          state: next,
+          past: [...prev.past.slice(-(MAX_HISTORY - 1)), prev.state],
+          future: [],
         };
       });
     },
-    [selectedElementId]
+    []
   );
 
-  /** Update text alignment */
-  const handleTextAlign = useCallback(
-    (align: 'left' | 'center' | 'right') => {
-      if (!selectedElementId) return;
-      setState((prev) => ({
-        ...prev,
-        elements: prev.elements.map((e) =>
-          e.id === selectedElementId ? { ...e, align } : e
-        ),
-      }));
-    },
-    [selectedElementId]
-  );
+  const commitContinuous = useCallback(
+    (updater: Partial<GridState> | ((prev: GridState) => GridState)) => {
+      const now = Date.now();
+      const shouldPush = now - lastContinuousEdit.current > 650;
+      lastContinuousEdit.current = now;
 
-  const handleAddLine = useCallback((x1: number, y1: number, x2: number, y2: number) => {
-    setState((prev) => ({
-      ...prev,
-      elements: [
-        ...prev.elements,
-        {
-          id: uid(),
-          type: 'line',
-          content: (x1 < x2 && y1 < y2) || (x1 > x2 && y1 > y2) ? 'solid-down' : 'solid-up',
-          x: Math.min(x1, x2),
-          y: Math.min(y1, y2),
-          w: Math.abs(x1 - x2),
-          h: Math.abs(y1 - y2),
-        },
-      ],
-    }));
-  }, []);
-
-  // ─── Asset Picker → Placement ────────────────────────────────
-
-  const handleAssetSelect = useCallback(
-    (type: ElementType, content: string, w: number, h: number) => {
-      setPickerOpen(false);
-      setSelectedElementId(null);
-      if (type === 'line') {
-        setIsLineMode(true);
-      } else {
-        setPlacementPending({ type, content, w, h });
-        setIsLineMode(false);
-      }
-      // Close the bottom sheet so the canvas is visible
-      setSheetOpen(false);
+      setHistory((prev) => {
+        const next =
+          typeof updater === 'function'
+            ? updater(prev.state)
+            : { ...prev.state, ...updater };
+        return {
+          state: next,
+          past: shouldPush
+            ? [...prev.past.slice(-(MAX_HISTORY - 1)), prev.state]
+            : prev.past,
+          future: [],
+        };
+      });
     },
     []
   );
 
-  const handleTapCell = useCallback(
-    (col: number, row: number) => {
-      const dims = getCanvasDimensions(state);
-      
-      if (placementPending) {
-        const candidate = {
-          x: col,
-          y: row,
-          w: placementPending.w,
-          h: placementPending.h,
-        };
+  const handleUndo = useCallback(() => {
+    setHistory((prev) => {
+      if (prev.past.length === 0) return prev;
+      const previous = prev.past[prev.past.length - 1];
+      return {
+        state: previous,
+        past: prev.past.slice(0, -1),
+        future: [prev.state, ...prev.future.slice(0, MAX_HISTORY - 1)],
+      };
+    });
+  }, []);
 
-        if (isValidPlacement(candidate, dims, state.elements, undefined, placementPending.type)) {
-          setState((prev) => ({
-            ...prev,
-            elements: [
-              ...prev.elements,
-              {
-                id: uid(),
-                type: placementPending.type,
-                content: placementPending.content,
-                x: col,
-                y: row,
-                w: placementPending.w,
-                h: placementPending.h,
-              },
-            ],
-          }));
-          setPlacementPending(null);
-        } else {
-          showNotification("SPACE OCCUPIED");
-        }
+  const handleRedo = useCallback(() => {
+    setHistory((prev) => {
+      if (prev.future.length === 0) return prev;
+      const next = prev.future[0];
+      return {
+        state: next,
+        past: [...prev.past.slice(-(MAX_HISTORY - 1)), prev.state],
+        future: prev.future.slice(1),
+      };
+    });
+  }, []);
+
+  // ─── Derived Canvas Dimensions & Frame Size ──────────────────
+
+  const dims = useMemo(
+    () =>
+      getCanvasDimensions({
+        gridDensity: state.gridDensity,
+        aspectRatio: state.aspectRatio,
+        gridSpacing: state.gridSpacing,
+        showCropMarks: state.showCropMarks,
+      }),
+    [state.gridDensity, state.aspectRatio, state.gridSpacing, state.showCropMarks]
+  );
+
+  const activeComposite: CompositeType = state.composite ?? 'none';
+  const activeCompositeDef = useMemo(
+    () => getCompositeDef(activeComposite),
+    [activeComposite]
+  );
+  const isShowingComposite =
+    Boolean(activeCompositeDef) && compositeView === 'composite';
+
+  const compositeGraphicState = useMemo(
+    () =>
+      activeCompositeDef
+        ? buildCompositeGraphicState(state, activeCompositeDef)
+        : null,
+    [state, activeCompositeDef]
+  );
+
+  const frameSize = useMemo(() => {
+    const ratio =
+      isShowingComposite && activeCompositeDef
+        ? activeCompositeDef.aspectRatio
+        : dims.width / Math.max(1, dims.height);
+    let w = stageBounds.w;
+    let h = w / ratio;
+    if (h > stageBounds.h) {
+      h = stageBounds.h;
+      w = h * ratio;
+    }
+    const maxCap = 680;
+    if (w > maxCap || h > maxCap) {
+      const s = maxCap / Math.max(w, h);
+      w *= s;
+      h *= s;
+    }
+    return { width: Math.round(w), height: Math.round(h) };
+  }, [
+    isShowingComposite,
+    activeCompositeDef,
+    dims.width,
+    dims.height,
+    stageBounds,
+  ]);
+
+  // Keep selectedElementId valid if undo/redo or reflow removes it
+  const selectedElement = useMemo(
+    () =>
+      selectedElementId
+        ? state.elements.find((el) => el.id === selectedElementId) ?? null
+        : null,
+    [selectedElementId, state.elements]
+  );
+
+  // ─── Element CRUD Handlers ───────────────────────────────────
+
+  const handleSelectElement = useCallback((id: string | null) => {
+    setSelectedElementId(id);
+    if (id) {
+      setTargetCell(null);
+      setActiveTab((prevTab) => (prevTab === 'add' ? prevTab : 'edit'));
+      setDockOpen(true);
+    }
+  }, []);
+
+  const handleSelectEmptyCell = useCallback((cell: { col: number; row: number }) => {
+    setTargetCell(cell);
+  }, []);
+
+  const handleMoveElement = useCallback(
+    (id: string, newX: number, newY: number) => {
+      commitState((prev) => ({
+        ...prev,
+        elements: prev.elements.map((el) =>
+          el.id === id ? { ...el, x: newX, y: newY } : el
+        ),
+      }));
+    },
+    [commitState]
+  );
+
+  const handleResizeElementRect = useCallback(
+    (id: string, x: number, y: number, w: number, h: number) => {
+      commitState((prev) => ({
+        ...prev,
+        elements: prev.elements.map((el) =>
+          el.id === id ? { ...el, x, y, w, h } : el
+        ),
+      }));
+    },
+    [commitState]
+  );
+
+  const handleResizeFromInspector = useCallback(
+    (id: string, newW: number, newH: number) => {
+      const el = state.elements.find((item) => item.id === id);
+      if (!el || (el.w === newW && el.h === newH)) return;
+      const pos = findResizePosition(el, newW, newH, dims, state.elements);
+      if (!pos) {
+        showToast('Not enough adjacent empty cells');
+        return;
+      }
+      commitState((prev) => ({
+        ...prev,
+        elements: prev.elements.map((item) =>
+          item.id === id
+            ? { ...item, x: pos.x, y: pos.y, w: newW, h: newH }
+            : item
+        ),
+      }));
+    },
+    [state.elements, dims, commitState, showToast]
+  );
+
+  const handleUpdateElement = useCallback(
+    (id: string, patch: Partial<ElementNode>) => {
+      const isTextEdit = typeof patch.content === 'string';
+      const fn = isTextEdit ? commitContinuous : commitState;
+      fn((prev) => ({
+        ...prev,
+        elements: prev.elements.map((el) =>
+          el.id === id ? { ...el, ...patch } : el
+        ),
+      }));
+    },
+    [commitContinuous, commitState]
+  );
+
+  const handleUpdateElementProps = useCallback(
+    (id: string, propsPatch: Partial<ElementProps>) => {
+      const isContinuous =
+        typeof propsPatch.progress === 'number' ||
+        typeof propsPatch.subtitle === 'string' ||
+        typeof propsPatch.halftoneDensity === 'number';
+      const fn = isContinuous ? commitContinuous : commitState;
+      fn((prev) => ({
+        ...prev,
+        elements: prev.elements.map((el) =>
+          el.id === id
+            ? { ...el, props: { ...el.props, ...propsPatch } }
+            : el
+        ),
+      }));
+    },
+    [commitContinuous, commitState]
+  );
+
+  const handleDuplicateElement = useCallback(
+    (id: string) => {
+      const source = state.elements.find((el) => el.id === id);
+      if (!source || source.type === 'line') return;
+      const slot = findBestSlot(source.w, source.h, dims, state.elements, [
+        [1, 1],
+      ]);
+      if (!slot) {
+        showToast('Grid is full');
+        return;
+      }
+      const copy: ElementNode = {
+        ...structuredClone(source),
+        id: uid(),
+        x: slot.x,
+        y: slot.y,
+        w: slot.w,
+        h: slot.h,
+        seed: randomSeed(),
+      };
+      commitState((prev) => ({
+        ...prev,
+        elements: [...prev.elements, copy],
+      }));
+      setSelectedElementId(copy.id);
+    },
+    [state.elements, dims, commitState, showToast]
+  );
+
+  const handleDeleteElement = useCallback(
+    (id: string) => {
+      commitState((prev) => ({
+        ...prev,
+        elements: prev.elements.filter((el) => el.id !== id),
+      }));
+      if (selectedElementId === id) setSelectedElementId(null);
+    },
+    [commitState, selectedElementId]
+  );
+
+  const handleClearAll = useCallback(() => {
+    commitState({ elements: [] });
+    setSelectedElementId(null);
+    setTargetCell(null);
+  }, [commitState]);
+
+  const handleAddLine = useCallback(
+    (x1: number, y1: number, x2: number, y2: number) => {
+      const newLine: ElementNode = {
+        id: uid(),
+        type: 'line',
+        content:
+          (x1 < x2 && y1 < y2) || (x1 > x2 && y1 > y2)
+            ? 'solid-down'
+            : 'solid-up',
+        x: Math.min(x1, x2),
+        y: Math.min(y1, y2),
+        w: Math.abs(x1 - x2),
+        h: Math.abs(y1 - y2),
+        tone: 'primary',
+        seed: randomSeed(),
+        props: { lineStyle: 'solid' },
+      };
+      commitState((prev) => ({
+        ...prev,
+        elements: [...prev.elements, newLine],
+      }));
+    },
+    [commitState]
+  );
+
+  const handleQuickAdd = useCallback(
+    (
+      type: ElementType,
+      content: string,
+      w: number,
+      h: number,
+      props?: ElementProps
+    ) => {
+      setIsLineMode(false);
+
+      if (type === 'line') {
+        const y = Math.max(1, Math.floor(dims.rows / 2));
+        const newLine: ElementNode = {
+          id: uid(),
+          type: 'line',
+          content,
+          x: 0,
+          y,
+          w: dims.cols,
+          h: 0,
+          tone: 'muted',
+          seed: randomSeed(),
+          props: props ?? { lineStyle: 'solid' },
+        };
+        commitState((prev) => ({
+          ...prev,
+          elements: [...prev.elements, newLine],
+        }));
+        setSelectedElementId(newLine.id);
         return;
       }
 
-      // No placement pending: Handle selection
-      const clickedElements = state.elements.filter(
-        (el) =>
-          col >= el.x &&
-          col < el.x + el.w &&
-          row >= el.y &&
-          row < el.y + el.h
-      );
+      let placement: { x: number; y: number; w: number; h: number } | null = null;
 
-      if (clickedElements.length > 1) {
-        setSelectionAmbiguity({ elements: clickedElements, x: col, y: row });
-      } else if (clickedElements.length === 1) {
-        setSelectedElementId(clickedElements[0].id);
-      } else {
-        setSelectedElementId(null);
+      // Try user's tapped empty cell first
+      if (targetCell) {
+        const clampedW = Math.min(w, dims.cols);
+        const clampedH = Math.min(h, dims.rows);
+        const shiftedX = Math.max(
+          0,
+          Math.min(targetCell.col, dims.cols - clampedW)
+        );
+        const shiftedY = Math.max(
+          0,
+          Math.min(targetCell.row, dims.rows - clampedH)
+        );
+        if (
+          isValidPlacement(
+            { x: shiftedX, y: shiftedY, w: clampedW, h: clampedH },
+            dims,
+            state.elements
+          )
+        ) {
+          placement = { x: shiftedX, y: shiftedY, w: clampedW, h: clampedH };
+        }
       }
+
+      // Fall back to best open slot
+      if (!placement) {
+        const fallbacks: [number, number][] =
+          type === 'qrcode' || type === 'radar'
+            ? [[1, 1]]
+            : [
+                [Math.min(w, dims.cols), Math.min(h, dims.rows)],
+                [Math.min(2, dims.cols), 1],
+                [1, 1],
+              ];
+        placement = findBestSlot(w, h, dims, state.elements, fallbacks);
+      }
+
+      if (!placement) {
+        showToast('Grid is full — remove an item or raise density');
+        return;
+      }
+
+      const newEl: ElementNode = {
+        id: uid(),
+        type,
+        content,
+        x: placement.x,
+        y: placement.y,
+        w: placement.w,
+        h: placement.h,
+        align: type === 'text' ? 'center' : undefined,
+        container: 'none',
+        tone: 'primary',
+        seed: randomSeed(),
+        props,
+      };
+
+      commitState((prev) => ({
+        ...prev,
+        elements: [...prev.elements, newEl],
+      }));
+      setSelectedElementId(newEl.id);
+      setTargetCell(null);
     },
-    [placementPending, state, showNotification]
+    [dims, state.elements, targetCell, commitState, showToast]
   );
 
-  const cancelPlacement = useCallback(() => {
-    setPlacementPending(null);
-    setIsLineMode(false);
-  }, []);
+  // ─── Composition & Style Actions ─────────────────────────────
 
-  // ─── Other handlers ──────────────────────────────────────────
+  const handleRemix = useCallback(
+    (arch: CompositionArchetype = archetype) => {
+      setIsLineMode(false);
+      setTargetCell(null);
+      setSelectedElementId(null);
+      commitState((prev) => ({
+        ...prev,
+        elements: composeGrid(prev, arch),
+      }));
+    },
+    [archetype, commitState]
+  );
 
-  const handleRandomize = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      elements: randomizeGrid(prev),
-    }));
+  const handleShuffleLayout = useCallback(() => {
     setSelectedElementId(null);
-    setPlacementPending(null);
-  }, []);
+    commitState((prev) => ({
+      ...prev,
+      elements: shuffleLayout(prev),
+    }));
+  }, [commitState]);
 
-  const handleExportSvg = useCallback(() => {
-    if (!svgRef.current) return;
-    setExportingFormat('SVG');
-    setTimeout(() => {
-      downloadSvg(svgRef.current!);
-      setExportingFormat(null);
-    }, 100);
-  }, []);
-
-  const handleExportPng = useCallback(async () => {
-    if (!svgRef.current) return;
-    setExportingFormat('PNG');
-    await exportImage(svgRef.current, state, 'png', 3);
-    setExportingFormat(null);
-  }, [state]);
-
-  const handleExportJpg = useCallback(async () => {
-    if (!svgRef.current) return;
-    setExportingFormat('JPG');
-    await exportImage(svgRef.current, state, 'jpg', 3);
-    setExportingFormat(null);
-  }, [state]);
-
-  const handleAspectChange = useCallback((ar: AspectRatio) => {
-    setState((prev) => {
-      const oldDims = getCanvasDimensions(prev);
-      const newCols = prev.gridResolution * ar.w;
-      const newRows = prev.gridResolution * ar.h;
-
-      const result = canResizeCanvas(
-        prev.elements,
-        oldDims.cols,
-        oldDims.rows,
-        newCols,
-        newRows
-      );
-
-      if (!result.success) {
-        showNotification("Cannot resize: some elements would be outside the new boundaries.");
-        return prev;
-      }
-
+  const handleNextPalette = useCallback(() => {
+    commitState((prev) => {
+      const p = nextPalette(prev.backgroundColor, prev.primaryColor);
       return {
         ...prev,
-        aspectRatio: ar,
-        elements: result.shiftedElements || prev.elements
+        backgroundColor: p.backgroundColor,
+        primaryColor: p.primaryColor,
+        accentColor: p.accentColor,
       };
     });
-    setSelectedElementId(null);
-    setPlacementPending(null);
+  }, [commitState]);
+
+  const handleApplyPalette = useCallback(
+    (p: ColorPalette) => {
+      commitState({
+        backgroundColor: p.backgroundColor,
+        primaryColor: p.primaryColor,
+        accentColor: p.accentColor,
+      });
+    },
+    [commitState]
+  );
+
+  const handleChangeGridTopology = useCallback(
+    (density: GridDensity, aspect: AspectRatio) => {
+      const { cols, rows } = getGridCounts(aspect.id, density);
+      setSelectedElementId(null);
+      setTargetCell(null);
+      commitState((prev) => ({
+        ...prev,
+        gridDensity: density,
+        aspectRatio: aspect,
+        elements: reflowElementsForGrid(prev.elements, cols, rows),
+      }));
+    },
+    [commitState]
+  );
+
+  const handleSelectComposite = useCallback(
+    (composite: CompositeType) => {
+      if (composite !== 'none') {
+        setCompositeView('composite');
+        setIsLineMode(false);
+        setSelectedElementId(null);
+        setTargetCell(null);
+      }
+      commitState({ composite });
+    },
+    [commitState]
+  );
+
+  const handleLoadPreset = useCallback(
+    (preset: Preset) => {
+      setSelectedElementId(null);
+      setTargetCell(null);
+      setIsLineMode(false);
+      commitState({
+        ...structuredClone(preset.state),
+        composite: preset.state.composite ?? 'none',
+      });
+      showToast(`Loaded "${preset.name}"`);
+    },
+    [commitState, showToast]
+  );
+
+  const handleSavePreset = useCallback(
+    (name: string) => {
+      const created: Preset = {
+        id: `user_${Date.now()}`,
+        name,
+        description: `${state.aspectRatio.label} · ${state.elements.length} elements`,
+        state: structuredClone(state),
+        isUser: true,
+      };
+      setUserPresets(saveUserPreset(created));
+      showToast(`Saved "${name}"`);
+    },
+    [state, showToast]
+  );
+
+  const handleDeleteUserPreset = useCallback((id: string) => {
+    setUserPresets(deleteUserPreset(id));
   }, []);
+
+  // ─── Keyboard Shortcuts ──────────────────────────────────────
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA';
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        if (exportOpen) setExportOpen(false);
+        else if (infoOpen) setInfoOpen(false);
+        else if (isLineMode) setIsLineMode(false);
+        else if (selectedElementId) setSelectedElementId(null);
+        else if (targetCell) setTargetCell(null);
+        return;
+      }
+
+      if (
+        !isTyping &&
+        (e.key === 'Backspace' || e.key === 'Delete') &&
+        selectedElementId
+      ) {
+        e.preventDefault();
+        handleDeleteElement(selectedElementId);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    exportOpen,
+    infoOpen,
+    isLineMode,
+    selectedElementId,
+    targetCell,
+    handleUndo,
+    handleRedo,
+    handleDeleteElement,
+  ]);
+
+  // ─── Export Handlers ─────────────────────────────────────────
+
+  const handleExportPngFull = useCallback(async () => {
+    if (activeCompositeDef && compositeGraphicState) {
+      if (!compositeSvgRef.current) return;
+      setExportingLabel(`${activeCompositeDef.label} PNG`);
+      try {
+        await exportCompositeImage(
+          compositeSvgRef.current,
+          compositeGraphicState,
+          activeCompositeDef,
+          'png'
+        );
+      } catch {
+        showToast('Export failed');
+      } finally {
+        setExportingLabel(null);
+        setExportOpen(false);
+      }
+      return;
+    }
+    if (!svgRef.current) return;
+    setExportingLabel('PNG');
+    try {
+      await exportImage(svgRef.current, state, 'png', 3, true);
+    } catch {
+      showToast('Export failed');
+    } finally {
+      setExportingLabel(null);
+      setExportOpen(false);
+    }
+  }, [activeCompositeDef, compositeGraphicState, state, showToast]);
+
+  const handleExportPngTransparent = useCallback(async () => {
+    if (!svgRef.current) return;
+    setExportingLabel('Transparent PNG');
+    try {
+      await exportImage(svgRef.current, state, 'png', 3, false);
+    } catch {
+      showToast('Export failed');
+    } finally {
+      setExportingLabel(null);
+      setExportOpen(false);
+    }
+  }, [state, showToast]);
+
+  const handleExportJpg = useCallback(async () => {
+    if (activeCompositeDef && compositeGraphicState) {
+      if (!compositeSvgRef.current) return;
+      setExportingLabel(`${activeCompositeDef.label} JPG`);
+      try {
+        await exportCompositeImage(
+          compositeSvgRef.current,
+          compositeGraphicState,
+          activeCompositeDef,
+          'jpg'
+        );
+      } catch {
+        showToast('Export failed');
+      } finally {
+        setExportingLabel(null);
+        setExportOpen(false);
+      }
+      return;
+    }
+    if (!svgRef.current) return;
+    setExportingLabel('JPG');
+    try {
+      await exportImage(svgRef.current, state, 'jpg', 3, true);
+    } catch {
+      showToast('Export failed');
+    } finally {
+      setExportingLabel(null);
+      setExportOpen(false);
+    }
+  }, [activeCompositeDef, compositeGraphicState, state, showToast]);
+
+  const handleExportSvg = useCallback(async () => {
+    if (!svgRef.current) return;
+    setExportingLabel('SVG');
+    try {
+      await downloadSvg(svgRef.current, state);
+    } catch {
+      showToast('Export failed');
+    } finally {
+      setExportingLabel(null);
+      setExportOpen(false);
+    }
+  }, [state, showToast]);
+
+  // ─── Texture Overlay Style ───────────────────────────────────
+
+  const textureOverlayStyle = useMemo((): React.CSSProperties => {
+    if (activeComposite !== 'none' || state.texture === 'none' || state.textureIntensity <= 0) {
+      return { opacity: 0 };
+    }
+    const intensityRatio = state.textureIntensity / 100;
+    if (state.texture === 'crt') {
+      return { opacity: intensityRatio };
+    }
+    const def = TEXTURE_DEFS[state.texture];
+    if (!def?.url) return { opacity: 0 };
+
+    return {
+      backgroundImage: `url(${def.url})`,
+      backgroundSize: state.texture === 'grain' ? '260px 260px' : 'cover',
+      backgroundRepeat: state.texture === 'grain' ? 'repeat' : 'no-repeat',
+      backgroundPosition: 'center',
+      mixBlendMode: def.cssBlendMode as React.CSSProperties['mixBlendMode'],
+      opacity: def.baseOpacity * intensityRatio,
+    };
+  }, [activeComposite, state.texture, state.textureIntensity]);
 
   // ─── Render ──────────────────────────────────────────────────
 
-  const canvasAspect = `${state.aspectRatio.w} / ${state.aspectRatio.h}`;
-  const selectedElement = selectedElementId
-    ? state.elements.find((el) => el.id === selectedElementId)
-    : null;
-
   return (
-    <div 
-      className={`app ${sheetOpen ? 'app--sheet-open' : ''}`}
-      style={{ '--accent': state.primaryColor } as React.CSSProperties}
+    <div
+      className="app"
+      style={{ '--accent': state.accentColor } as React.CSSProperties}
     >
-      {/* Header */}
-      <header className="header">
-        <div className="header__brand">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 2L2 7l10 5 10-5-10-5z" />
-            <path d="M2 17l10 5 10-5" />
-            <path d="M2 12l10 5 10-5" />
+      {/* Top Bar */}
+      <header className="topbar">
+        <div className="topbar__brand">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <rect x="3" y="3" width="7" height="7" />
+            <rect x="14" y="3" width="7" height="7" />
+            <rect x="3" y="14" width="7" height="7" />
+            <circle cx="17.5" cy="17.5" r="3.5" />
           </svg>
-          <span>Anti-Gravity</span>
+          <h1 className="topbar__title">MicroSpec</h1>
         </div>
-        <div className="header__actions">
-          {exportingFormat && (
-            <span className="header__export-indicator">
-              Exporting {exportingFormat}…
-            </span>
-          )}
-          {selectedElement && (
-            <button className="btn-icon btn-icon--danger" onClick={handleDeleteElement} title="Delete element">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 6h18" />
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-                <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-              </svg>
-            </button>
-          )}
+
+        <div className="topbar__actions">
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={() => setInfoOpen(true)}
+            title="About MicroSpec &amp; FAQ"
+            aria-label="About MicroSpec and FAQ"
+          >
+            <Info size={15} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            disabled={history.past.length === 0}
+            onClick={handleUndo}
+            title="Undo (Cmd+Z)"
+          >
+            <Undo2 size={15} />
+          </button>
+          <button
+            type="button"
+            className="icon-btn"
+            disabled={history.future.length === 0}
+            onClick={handleRedo}
+            title="Redo (Cmd+Shift+Z)"
+          >
+            <Redo2 size={15} />
+          </button>
+          <button
+            type="button"
+            className="topbar__btn topbar__btn--accent"
+            onClick={() => handleRemix()}
+            title="Generate new composition"
+          >
+            <Sparkles size={14} />
+            <span>Remix</span>
+          </button>
+          <button
+            type="button"
+            className="topbar__btn"
+            onClick={() => setExportOpen(true)}
+            title="Export graphic"
+          >
+            <Download size={14} />
+            <span>Export</span>
+          </button>
         </div>
       </header>
 
-      {/* Placement mode banner */}
-      {(placementPending || isLineMode) && (
-        <div className="placement-banner">
-          <span>
-            {isLineMode ? (
-              <>Drag to create <strong>LINES</strong></>
+      {/* Main Studio Workspace */}
+      <div className="workspace">
+        {/* Responsive Preview Stage */}
+        <main className="canvas-stage" ref={stageRef}>
+          {toast && <div className="stage-toast">{toast}</div>}
+
+          {isLineMode && (
+            <div className="stage-pill">
+              <span>Drag between grid dots to draw lines</span>
+              <button
+                type="button"
+                className="stage-pill__close"
+                onClick={() => setIsLineMode(false)}
+              >
+                <X size={13} />
+                <span>Done</span>
+              </button>
+            </div>
+          )}
+
+          {activeCompositeDef && !isLineMode && (
+            <div className="composite-toggle" role="group" aria-label="Stage view mode">
+              <button
+                type="button"
+                className={`composite-toggle__btn ${
+                  compositeView === 'composite' ? 'composite-toggle__btn--active' : ''
+                }`}
+                onClick={() => setCompositeView('composite')}
+              >
+                <Eye size={13} />
+                <span>Composite</span>
+              </button>
+              <button
+                type="button"
+                className={`composite-toggle__btn ${
+                  compositeView === 'flat' ? 'composite-toggle__btn--active' : ''
+                }`}
+                onClick={() => setCompositeView('flat')}
+              >
+                <Grid2x2 size={13} />
+                <span>Flat</span>
+              </button>
+            </div>
+          )}
+
+          <div
+            className={`canvas-frame ${
+              !isShowingComposite && activeComposite === 'none' && state.texture === 'crt'
+                ? 'canvas-frame--crt'
+                : ''
+            }`}
+            style={{
+              width: frameSize.width,
+              height: frameSize.height,
+            }}
+          >
+            {isShowingComposite && activeCompositeDef && compositeGraphicState ? (
+              <CompositeStage
+                ref={compositeSvgRef}
+                composite={activeCompositeDef}
+                graphicState={compositeGraphicState}
+                frameWidth={frameSize.width}
+                frameHeight={frameSize.height}
+              />
             ) : (
               <>
-                Tap a cell to place{' '}
-                <strong>
-                  {placementPending?.type === 'icon'
-                    ? placementPending.content
-                    : `"${placementPending?.content}"`}
-                </strong>
-              </>
-            )}
-          </span>
-          <button className="placement-banner__cancel" onClick={cancelPlacement}>
-            Cancel
-          </button>
-        </div>
-      )}
-
-      {/* Edit Bar — appears when any element is selected */}
-      {selectedElement && !placementPending && (
-        <div className="text-edit-bar">
-          {/* Text input (text elements only) */}
-          {selectedElement.type === 'text' && (
-            <textarea
-              className="text-edit-bar__input text-edit-bar__input--textarea"
-              value={selectedElement.content}
-              onChange={(e) => {
-                const lines = e.target.value.split('\n');
-                if (lines.length <= 3) {
-                  handleEditTextContent(e.target.value);
-                }
-              }}
-              maxLength={60}
-              spellCheck={false}
-              autoComplete="off"
-            />
-          )}
-
-          {/* QR/Barcode input */}
-          {(selectedElement.type === 'qrcode' || selectedElement.type === 'barcode') && (
-            <input
-              type="text"
-              className="text-edit-bar__input"
-              value={selectedElement.content}
-              onChange={(e) => {
-                const val = selectedElement.type === 'barcode' 
-                  ? e.target.value.replace(/[^0-9]/g, '') 
-                  : e.target.value;
-                handleEditTextContent(val);
-              }}
-              spellCheck={false}
-              autoComplete="off"
-            />
-          )}
-
-          {/* Element type label (icon elements only) */}
-          {selectedElement.type === 'icon' && (
-            <span className="text-edit-bar__label">{selectedElement.content}</span>
-          )}
-
-          {/* Size chips — different options for text vs icon */}
-          <div className="text-edit-bar__sizes">
-            {selectedElement.type === 'text' && (
-              <>
-                {[1, 2, 3, 4].map((w) => (
-                  <button
-                    key={w}
-                    className={`text-edit-bar__size-btn ${
-                      selectedElement.w === w && selectedElement.h === 1
-                        ? 'text-edit-bar__size-btn--active'
-                        : ''
-                    }`}
-                    onClick={() => handleResizeElement(w, 1)}
-                  >
-                    {w}×1
-                  </button>
-                ))}
-              </>
-            )}
-            {selectedElement.type === 'text' && (
-              <>
-                <div className="text-edit-bar__divider" />
-                {(['left', 'center', 'right'] as const).map((a) => (
-                  <button
-                    key={a}
-                    className={`text-edit-bar__size-btn ${
-                      (selectedElement.align || 'center') === a ? 'text-edit-bar__size-btn--active' : ''
-                    }`}
-                    onClick={() => handleTextAlign(a)}
-                    title={`Align ${a}`}
-                  >
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      {a === 'left' && (
-                        <>
-                          <line x1="21" y1="6" x2="3" y2="6" />
-                          <line x1="15" y1="12" x2="3" y2="12" />
-                          <line x1="19" y1="18" x2="3" y2="18" />
-                        </>
-                      )}
-                      {a === 'center' && (
-                        <>
-                          <line x1="21" y1="6" x2="3" y2="6" />
-                          <line x1="17" y1="12" x2="7" y2="12" />
-                          <line x1="19" y1="18" x2="5" y2="18" />
-                        </>
-                      )}
-                      {a === 'right' && (
-                        <>
-                          <line x1="21" y1="6" x2="3" y2="6" />
-                          <line x1="21" y1="12" x2="9" y2="12" />
-                          <line x1="21" y1="18" x2="5" y2="18" />
-                        </>
-                      )}
-                    </svg>
-                  </button>
-                ))}
-              </>
-            )}
-            {selectedElement.type === 'line' && (
-              <>
-                <span className="text-edit-bar__label">LINE</span>
-              </>
-            )}
-            {selectedElement.type === 'icon' && (
-              <>
-                <button
-                  className={`text-edit-bar__size-btn ${
-                    selectedElement.w === 1 && selectedElement.h === 1
-                      ? 'text-edit-bar__size-btn--active'
+                <div
+                  className={`texture-overlay ${
+                    activeComposite === 'none' && state.texture === 'crt'
+                      ? 'texture-overlay--crt'
                       : ''
                   }`}
-                  onClick={() => handleResizeElement(1, 1)}
-                >
-                  1×1
-                </button>
-                <button
-                  className={`text-edit-bar__size-btn ${
-                    selectedElement.w === 2 && selectedElement.h === 2
-                      ? 'text-edit-bar__size-btn--active'
-                      : ''
-                  }`}
-                  onClick={() => handleResizeElement(2, 2)}
-                >
-                  2×2
-                </button>
-              </>
-            )}
-            {selectedElement.type === 'qrcode' && (
-              <>
-                <button
-                  className={`text-edit-bar__size-btn ${selectedElement.w === 1 ? 'text-edit-bar__size-btn--active' : ''}`}
-                  onClick={() => handleResizeElement(1, 1)}
-                >
-                  1×1
-                </button>
-                <button
-                  className={`text-edit-bar__size-btn ${selectedElement.w === 2 ? 'text-edit-bar__size-btn--active' : ''}`}
-                  onClick={() => handleResizeElement(2, 2)}
-                >
-                  2×2
-                </button>
+                  style={textureOverlayStyle}
+                />
+                <SvgCanvas
+                  ref={svgRef}
+                  state={state}
+                  selectedElementId={selectedElement?.id ?? null}
+                  targetCell={targetCell}
+                  isLineDrawingMode={isLineMode}
+                  onSelectElement={handleSelectElement}
+                  onSelectEmptyCell={handleSelectEmptyCell}
+                  onMoveElement={handleMoveElement}
+                  onResizeElement={handleResizeElementRect}
+                  onAddLine={handleAddLine}
+                />
               </>
             )}
           </div>
-        </div>
-      )}
 
-      {/* Canvas Area */}
-      <main className="canvas-area">
-        <div
-          className={`canvas-container ${state.texture === 'crt' ? 'canvas-container--crt' : ''}`}
-          style={{ aspectRatio: canvasAspect }}
-        >
-          <div className={`texture-overlay ${state.texture !== 'none' ? 'texture-overlay--active' : ''} texture-overlay--${state.texture}`} />
-          <SvgCanvas
-            ref={svgRef}
-            state={state}
-            onMoveElement={handleMoveElement}
-            onSelectElement={handleSelectElement}
-            selectedElementId={selectedElementId}
-            onTapCell={handleTapCell}
-            isLineDrawingMode={isLineMode}
-            onAddLine={handleAddLine}
-            placementGhost={
-              placementPending
-                ? { w: placementPending.w, h: placementPending.h }
-                : null
-            }
-          />
-        </div>
-      </main>
+          {/* Offscreen SVG mount only while Export modal is open so both flat & composite exports work from either view */}
+          {exportOpen && activeCompositeDef && compositeGraphicState && (
+            <div className="offscreen-export-svg" aria-hidden="true">
+              {isShowingComposite ? (
+                <SvgCanvas
+                  ref={svgRef}
+                  state={state}
+                  selectedElementId={null}
+                  targetCell={null}
+                  isLineDrawingMode={false}
+                  onSelectElement={() => {}}
+                  onSelectEmptyCell={() => {}}
+                  onMoveElement={() => {}}
+                  onResizeElement={() => {}}
+                  onAddLine={() => {}}
+                />
+              ) : (
+                <SvgCanvas
+                  ref={compositeSvgRef}
+                  state={compositeGraphicState}
+                  selectedElementId={null}
+                  targetCell={null}
+                  isLineDrawingMode={false}
+                  compositeMode
+                  onSelectElement={() => {}}
+                  onSelectEmptyCell={() => {}}
+                  onMoveElement={() => {}}
+                  onResizeElement={() => {}}
+                  onAddLine={() => {}}
+                />
+              )}
+            </div>
+          )}
+        </main>
 
-      {/* FAB: Add Element */}
-      {!placementPending && (
-        <button
-          className="fab"
-          onClick={() => {
-            setPickerOpen(true);
-            setSelectedElementId(null);
-          }}
-          title="Add element"
-        >
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 5v14" />
-            <path d="M5 12h14" />
-          </svg>
-        </button>
-      )}
+        {/* Unified Mobile Bottom Dock / Desktop Side Inspector */}
+        <aside className={`dock ${dockOpen ? 'dock--open' : 'dock--collapsed'}`}>
+          <div className="dock__bar">
+            <div className="dock__tabs">
+              <button
+                type="button"
+                className={`dock__tab ${activeTab === 'add' ? 'dock__tab--active' : ''}`}
+                onClick={() => {
+                  setActiveTab('add');
+                  setDockOpen(true);
+                }}
+              >
+                <Plus size={15} />
+                <span>Add</span>
+              </button>
 
-      {/* Asset Picker Modal */}
-      <AssetPicker
-        isOpen={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        onSelect={handleAssetSelect}
+              <button
+                type="button"
+                className={`dock__tab ${activeTab === 'edit' ? 'dock__tab--active' : ''}`}
+                onClick={() => {
+                  setActiveTab('edit');
+                  setDockOpen(true);
+                }}
+              >
+                <Layers size={15} />
+                <span>Edit</span>
+                {selectedElement && <span className="dock__dot" />}
+              </button>
+
+              <button
+                type="button"
+                className={`dock__tab ${activeTab === 'style' ? 'dock__tab--active' : ''}`}
+                onClick={() => {
+                  setActiveTab('style');
+                  setDockOpen(true);
+                }}
+              >
+                <SlidersHorizontal size={15} />
+                <span>Style</span>
+              </button>
+
+              <button
+                type="button"
+                className={`dock__tab ${activeTab === 'presets' ? 'dock__tab--active' : ''}`}
+                onClick={() => {
+                  setActiveTab('presets');
+                  setDockOpen(true);
+                }}
+              >
+                <Sparkles size={15} />
+                <span>Presets</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className="dock__collapse"
+              onClick={() => setDockOpen((prev) => !prev)}
+              aria-label={dockOpen ? 'Collapse panel' : 'Expand panel'}
+            >
+              {dockOpen ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+            </button>
+          </div>
+
+          <div className="dock__body">
+            {activeTab === 'add' && (
+              <DockAdd
+                targetCell={targetCell}
+                isLineDrawingMode={isLineMode}
+                onToggleLineMode={() =>
+                  setIsLineMode((prev) => {
+                    const next = !prev;
+                    if (next && activeCompositeDef) setCompositeView('flat');
+                    return next;
+                  })
+                }
+                onQuickAdd={handleQuickAdd}
+              />
+            )}
+
+            {activeTab === 'edit' && (
+              <DockEdit
+                state={state}
+                selectedElement={selectedElement}
+                onSelectElement={handleSelectElement}
+                onUpdateElement={handleUpdateElement}
+                onUpdateElementProps={handleUpdateElementProps}
+                onResizeElement={handleResizeFromInspector}
+                onDuplicateElement={handleDuplicateElement}
+                onDeleteElement={handleDeleteElement}
+                onClearAll={handleClearAll}
+              />
+            )}
+
+            {activeTab === 'style' && (
+              <DockStyle
+                state={state}
+                onUpdateState={commitContinuous}
+                onChangeGridTopology={handleChangeGridTopology}
+                onApplyPalette={handleApplyPalette}
+                onSelectComposite={handleSelectComposite}
+              />
+            )}
+
+            {activeTab === 'presets' && (
+              <DockPresets
+                state={state}
+                archetype={archetype}
+                userPresets={userPresets}
+                onChangeArchetype={setArchetype}
+                onRemixAll={() => handleRemix(archetype)}
+                onShuffleLayout={handleShuffleLayout}
+                onNextPalette={handleNextPalette}
+                onLoadPreset={handleLoadPreset}
+                onSavePreset={handleSavePreset}
+                onDeleteUserPreset={handleDeleteUserPreset}
+              />
+            )}
+          </div>
+        </aside>
+      </div>
+
+      {/* Export Sheet */}
+      <ExportSheet
+        isOpen={exportOpen}
+        exportingLabel={exportingLabel}
+        activeTexture={state.texture}
+        activeComposite={activeComposite}
+        onClose={() => setExportOpen(false)}
+        onExportPngFull={handleExportPngFull}
+        onExportPngTransparent={handleExportPngTransparent}
+        onExportJpg={handleExportJpg}
+        onExportSvg={handleExportSvg}
       />
-
-      {selectionAmbiguity && (
-        <div className="ambiguity-overlay" onClick={() => setSelectionAmbiguity(null)}>
-          <div className="ambiguity-menu" onClick={(e) => e.stopPropagation()}>
-            <div className="ambiguity-menu__header">Select Element</div>
-            <div className="ambiguity-menu__list">
-              {selectionAmbiguity.elements.map((el) => (
-                <button
-                  key={el.id}
-                  className="ambiguity-menu__item"
-                  onClick={() => {
-                    setSelectedElementId(el.id);
-                    setSelectionAmbiguity(null);
-                  }}
-                >
-                  <span className="ambiguity-menu__type">{el.type.toUpperCase()}</span>
-                  <span className="ambiguity-menu__content">
-                    {el.type === 'icon' ? el.content : el.content.split('\n')[0]}
-                  </span>
-                </button>
-              ))}
-            </div>
-            <button className="ambiguity-menu__cancel" onClick={() => setSelectionAmbiguity(null)}>
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Bottom Sheet */}
-      <BottomSheet
-        isOpen={sheetOpen}
-        onToggle={() => setSheetOpen((prev) => !prev)}
-      >
-        {/* Quick Actions */}
-        <div className="controls-section">
-          <div className="action-bar">
-            <button className="btn btn--primary" onClick={handleRandomize}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M23 4v6h-6" />
-                <path d="M1 20v-6h6" />
-                <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" />
-              </svg>
-              Randomize
-            </button>
-            <button className="btn btn--ghost" onClick={handleExportSvg}>SVG</button>
-            <button className="btn btn--ghost" onClick={handleExportPng}>PNG</button>
-            <button className="btn btn--ghost" onClick={handleExportJpg}>JPG</button>
-          </div>
-        </div>
-
-        {/* Grid Parameters */}
-        <div className="controls-section">
-          <h3 className="controls-section__title">Grid</h3>
-          
-          {notification && (
-            <div className="grid-notification">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="12" cy="12" r="10" />
-                <line x1="12" y1="8" x2="12" y2="12" />
-                <line x1="12" y1="16" x2="12.01" y2="16" />
-              </svg>
-              {notification}
-            </div>
-          )}
-
-          <SliderControl
-            label="Resolution"
-            value={state.gridResolution}
-            min={2}
-            max={8}
-            onChange={(v) => {
-              setState((prev) => {
-                const oldDims = getCanvasDimensions(prev);
-                const newCols = v * prev.aspectRatio.w;
-                const newRows = v * prev.aspectRatio.h;
-
-                const result = canResizeCanvas(
-                  prev.elements,
-                  oldDims.cols,
-                  oldDims.rows,
-                  newCols,
-                  newRows
-                );
-
-                if (!result.success) {
-                  showNotification("Existing elements need more grid space.");
-                  return prev;
-                }
-
-                return {
-                  ...prev,
-                  gridResolution: v,
-                  elements: result.shiftedElements || prev.elements
-                };
-              });
-              setSelectedElementId(null);
-            }}
-          />
-          <SliderControl
-            label="Spacing"
-            value={state.gridSpacing}
-            min={0}
-            max={60}
-            unit="px"
-            onChange={(v) => updateState({ gridSpacing: v })}
-          />
-          <SliderControl
-            label="Icon Stroke"
-            value={state.strokeWidth}
-            min={0.5}
-            max={4}
-            step={0.25}
-            unit="px"
-            onChange={(v) => updateState({ strokeWidth: v })}
-          />
-          <SliderControl
-            label="Line Weight"
-            value={state.lineThickness}
-            min={0.5}
-            max={8}
-            step={0.25}
-            unit="px"
-            onChange={(v) => updateState({ lineThickness: v })}
-          />
-        </div>
-
-        {/* Aspect Ratio */}
-        <div className="controls-section">
-          <ChipSelector
-            label="Aspect Ratio"
-            options={ASPECT_RATIOS.map((ar) => ({
-              value: ar,
-              label: ar.label,
-            }))}
-            activeValue={state.aspectRatio}
-            onChange={handleAspectChange}
-            compareBy={(a, b) => a.w === b.w && a.h === b.h}
-          />
-        </div>
-
-        {/* Colors */}
-        <div className="controls-section">
-          <ColorSwatches
-            label="Stroke Color"
-            colors={PRIMARY_COLORS}
-            activeColor={state.primaryColor}
-            onChange={(c) => updateState({ primaryColor: c })}
-          />
-          <ColorSwatches
-            label="Background"
-            colors={BG_COLORS}
-            activeColor={state.backgroundColor}
-            onChange={(c) => updateState({ backgroundColor: c })}
-          />
-        </div>
-
-        {/* Typography */}
-        <div className="controls-section">
-          <ChipSelector
-            label="Typography"
-            options={FONT_OPTIONS.map((f) => ({
-              value: f.family,
-              label: f.name,
-            }))}
-            activeValue={state.fontFamily}
-            onChange={(f) => updateState({ fontFamily: f })}
-          />
-        </div>
-
-        {/* Textures */}
-        <div className="controls-section">
-          <ChipSelector
-            label="Texture"
-            options={[
-              { value: 'none', label: 'None' },
-              { value: 'crt', label: 'CRT' },
-              { value: 'foil', label: 'Foil' },
-              { value: 'grain', label: 'Grain' },
-            ]}
-            activeValue={state.texture}
-            onChange={(t) => updateState({ texture: t as any })}
-          />
-        </div>
-      </BottomSheet>
+      {/* Info & FAQ Sheet */}
+      <InfoSheet isOpen={infoOpen} onClose={() => setInfoOpen(false)} />
     </div>
   );
 }

@@ -2,19 +2,241 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="description" content="Anti-Gravity — A mobile-optimized micro-graphics editor for creating technical decals with a rigid grid system." />
-    <meta name="theme-color" content="#050505" />
-    <title>Anti-Gravity | Micro-Graphics Editor</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
-    <!-- Google Fonts: Sans-Serif + Mono selection -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=IBM+Plex+Mono:wght@400;700&family=Inter:wght@400;700&family=JetBrains+Mono:wght@400;700&family=Outfit:wght@400;700&family=Space+Grotesk:wght@400;700&family=Fira+Code:wght@400;700&family=Roboto+Mono:wght@400;700&family=Silkscreen:wght@400;700&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+    <!-- Primary SEO -->
+    <title>MicroSpec — Grid-Driven Micro Graphics &amp; Spec Plate Generator</title>
+    <meta
+      name="description"
+      content="Free online micro graphics editor for industrial spec plates, Swiss editorial labels, telemetry HUDs, QR/barcodes, and textured print proofs. Export 3× PNG, JPG, or pure SVG."
+    />
+    <meta
+      name="keywords"
+      content="micro graphics generator, spec plate generator, Swiss graphic design tool, technical label maker, editorial grid editor, barcode label generator, QR code sticker maker, telemetry HUD graphic, SVG micro graphics, print proof generator, halftone pattern editor"
+    />
+    <meta name="author" content="MicroSpec" />
+    <meta name="application-name" content="MicroSpec" />
+    <meta
+      name="robots"
+      content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+    />
+    <link rel="canonical" href="https://microspec.app/" />
+    <link rel="alternate" type="text/plain" title="MicroSpec AI Documentation (llms.txt)" href="/llms.txt" />
+
+    <!-- Theme & PWA / Mobile Meta -->
+    <meta name="theme-color" content="#09090B" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MicroSpec" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="msapplication-TileColor" content="#09090B" />
+
+    <!-- Favicons & App Icons -->
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+
+    <!-- OpenGraph / Social Sharing -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="MicroSpec" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="https://microspec.app/" />
+    <meta property="og:title" content="MicroSpec — Grid-Driven Micro Graphics &amp; Spec Plate Generator" />
+    <meta
+      property="og:description"
+      content="Design crisp industrial spec plates, Swiss editorial labels, telemetry HUDs, QR/barcodes, and textured print proofs directly in your browser. Free 3× PNG, JPG &amp; SVG export."
+    />
+    <meta property="og:image" content="https://microspec.app/og-image.png" />
+    <meta property="og:image:secure_url" content="https://microspec.app/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="MicroSpec web studio preview showing Field Spec 01 and Acid Editorial micro graphics cards with barcodes, QR codes, crosshairs, waveforms, and Swiss grid layout"
+    />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://microspec.app/" />
+    <meta name="twitter:title" content="MicroSpec — Grid-Driven Micro Graphics &amp; Spec Plate Generator" />
+    <meta
+      name="twitter:description"
+      content="Create industrial spec plates, Swiss editorial labels, telemetry HUDs, QR/barcodes, and textured print proofs right in your browser. Export 3× PNG, JPG, or pure SVG."
+    />
+    <meta name="twitter:image" content="https://microspec.app/og-image.png" />
+    <meta
+      name="twitter:image:alt"
+      content="MicroSpec web studio preview showing industrial spec plates and Swiss editorial micro graphics on a precision grid"
+    />
+
+    <!-- Structured Data (JSON-LD for Search Engines & AI Retrieval) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://microspec.app/#website",
+            "url": "https://microspec.app/",
+            "name": "MicroSpec",
+            "description": "Grid-driven browser studio for industrial spec plates, Swiss editorial labels, telemetry HUDs, barcodes, QR codes, and textured print proofs.",
+            "inLanguage": "en-US"
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://microspec.app/#app",
+            "name": "MicroSpec",
+            "alternateName": "MicroSpec Micro Graphics Editor",
+            "url": "https://microspec.app/",
+            "description": "Free browser-based micro graphics generator and modular grid editor for creating industrial spec plates, Swiss editorial labels, logistics stickers, telemetry HUDs, QR codes, Code128 barcodes, and textured print proofs with instant 3× PNG, transparent PNG, JPG, and pure vector SVG export.",
+            "applicationCategory": "DesignApplication",
+            "applicationSubCategory": "Vector and Micro Graphics Editor",
+            "operatingSystem": "Any (Web Browser — macOS, Windows, Linux, iOS, Android)",
+            "browserRequirements": "Requires a modern web browser with SVG and HTML5 Canvas support.",
+            "isAccessibleForFree": true,
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "USD"
+            },
+            "image": "https://microspec.app/og-image.png",
+            "screenshot": "https://microspec.app/og-image.png",
+            "sameAs": [
+              "https://github.com/dererdmann/micro_graphics_editor"
+            ],
+            "featureList": [
+              "15 grid-aligned graphic modules: Icons (49 SVG symbols including 2×1 and 3×1 wide marks), Text Labels, Rule Lines, QR Codes, Barcodes, Date Stamps (Datum), Measurement Rulers, Waveforms, Progress Bars, Radar Charts, Serial Numbers, Geo Coordinates, Procedural Halftone Dots, Print Calibration Bars, and 8×8 Pixel Draw",
+              "8 curated starter presets plus local custom preset saving and one-click Smart Remix across 6 composition archetypes",
+              "5 canvas aspect ratios (1:1, 4:5, 5:4, 2:1, 1:2), 3 grid densities, 6 grid guide variants, and toggleable print crop marks",
+              "9 curated typography families including 42dot Sans, IBM Plex Mono, Special Gothic Expanded One, Instrument Serif, Pinyon Script, Space Grotesk, Inter, JetBrains Mono, and Silkscreen",
+              "6 surface finishes: Textured Paper, Film Grain, Holographic Foil, CRT Scanlines, Brushed Aluminum, and Concrete Stencil",
+              "Export 3× Full PNG with background and finish, 3× Transparent PNG (graphics only), 3× Print Proof JPG, or editable pure vector SVG",
+              "100% client-side privacy with local auto-save, no account or watermark required"
+            ]
+          },
+          {
+            "@type": "HowTo",
+            "@id": "https://microspec.app/#howto",
+            "name": "How to create and export a micro graphic in MicroSpec",
+            "description": "Build a grid-aligned spec plate, editorial label, or technical sticker in three steps directly in your browser.",
+            "totalTime": "PT2M",
+            "tool": [
+              {
+                "@type": "HowToTool",
+                "name": "MicroSpec Web Editor"
+              }
+            ],
+            "step": [
+              {
+                "@type": "HowToStep",
+                "position": 1,
+                "name": "Start from a curated preset or Smart Remix",
+                "text": "Open the Presets tab to load one of 8 curated templates (such as Field Spec 01, Acid Editorial, Tokyo Transit, or Signal Telemetry) or run Smart Remix with a chosen composition archetype."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 2,
+                "name": "Customize grid modules, typography, and surface finish",
+                "text": "Drag, resize, or add modules from the Add tab (barcodes, QR codes, waveforms, radar charts, datum stamps, geo coordinates, icons, pixel art, and halftone fills). Refine colors, fonts, grid guides, crop marks, and tactile finishes in the Style tab."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 3,
+                "name": "Export as 3× PNG, Transparent PNG, JPG, or pure SVG",
+                "text": "Click Export in the top bar to download a 3× high-resolution PNG or JPG with full surface finishes, a 3× transparent PNG containing only the crisp vector graphics, or an editable pure SVG file."
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://microspec.app/#faq",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "What is MicroSpec used for?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "MicroSpec is a free, browser-based micro graphics editor for designing precision grid-aligned spec plates, Swiss editorial labels, apparel tags, album artwork inserts, logistics stickers, UI telemetry badges, QR/barcode graphics, and textured print proofs."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Is MicroSpec free and does it require an account?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. MicroSpec is completely free to use with no sign-up, no watermarks, and no server uploads. Your canvas state and saved presets are stored locally in your browser."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "What export formats does MicroSpec support?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "MicroSpec exports 3× Full PNG (with background and active surface finish), 3× Transparent PNG (graphics only, no background or textures), 3× Print Proof JPG, and editable pure vector SVG."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Why are raster textures excluded from SVG exports?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "SVG export produces clean, scalable vector paths for Illustrator, Figma, or print cutters. Raster surface finishes such as Paper, Film Grain, Holographic Foil, Brushed Aluminum, Concrete Stencil, and CRT scanlines are composited onto 3× PNG and JPG exports instead."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I generate real scannable QR codes and barcodes in MicroSpec?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. MicroSpec uses standard QR code and Code128 barcode libraries directly in the browser so you can enter any custom URL, serial code, or numeric payload and export crisp, scannable graphics."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Can I save my own custom presets?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Yes. In the Presets tab, enter a name under My Presets to save your current layout, modules, colors, fonts, grid settings, and surface finish locally in your browser for instant reuse."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
+
+    <!-- Google Fonts: Sans, Mono, Display, Editorial Serif & Script -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=42dot+Sans:wght@300;400;700;800&family=IBM+Plex+Mono:wght@200;300;400;700&family=Instrument+Serif:ital@0;1&family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;700&family=Pinyon+Script&family=Silkscreen:wght@400;700&family=Space+Grotesk:wght@400;700&family=Special+Gothic+Expanded+One&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main style="max-width:760px;margin:48px auto;padding:24px;font-family:system-ui,-apple-system,sans-serif;color:#f2f2f0;background:#08080a;line-height:1.6;">
+        <h1>MicroSpec — Grid-Driven Micro Graphics &amp; Spec Plate Generator</h1>
+        <p>
+          MicroSpec is a free, browser-based micro graphics editor for creating industrial spec plates,
+          Swiss editorial labels, telemetry HUDs, logistics stickers, scannable QR/barcodes, and textured print proofs.
+          Enable JavaScript to launch the interactive grid studio.
+        </p>
+        <h2>Core Capabilities</h2>
+        <ul>
+          <li><strong>15 Modular Elements:</strong> 49 custom SVG icons (including 2×1 and 3×1 wide marks), typography labels, rule lines, scannable QR codes, Code128 barcodes, datum date stamps, measurement scales, waveforms, progress bars, radar charts, serial numbers, geo coordinates, halftone dot patterns, CMYK/mono print calibration bars, and 8×8 pixel draw pads.</li>
+          <li><strong>Smart Remix &amp; Presets:</strong> 8 curated gallery templates (Field Spec 01, Acid Editorial, Tokyo Transit, Signal Telemetry, Atelier Script, Monolith Bento, Cobalt Blueprint, Phosphor CRT), 6 composition archetypes, and local preset saving.</li>
+          <li><strong>Typography &amp; Surface Finishes:</strong> 9 curated typefaces and 6 tactile overlays (Paper, Film Grain, Holographic Foil, CRT Scanlines, Brushed Aluminum, Concrete Stencil) plus optional print crop marks.</li>
+          <li><strong>Flexible Exports:</strong> 3× Full PNG, 3× Transparent PNG (graphics only), 3× Print Proof JPG, and editable pure vector SVG.</li>
+        </ul>
+        <p>AI &amp; developer documentation: <a href="/llms.txt" style="color:#ff4d00;">/llms.txt</a> · <a href="/llms-full.txt" style="color:#ff4d00;">/llms-full.txt</a></p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

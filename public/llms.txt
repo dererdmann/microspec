@@ -1,0 +1,33 @@
+# MicroSpec
+
+> MicroSpec is a free, browser-based, grid-driven micro graphics generator for designing industrial spec plates, Swiss editorial labels, telemetry HUDs, logistics stickers, scannable QR/barcodes, and textured print proofs with instant 3× PNG, Transparent PNG, JPG, and pure vector SVG export.
+
+MicroSpec runs 100% client-side in modern desktop and mobile browsers with zero sign-up, zero watermarks, and automatic local persistence. Designers, creative developers, apparel brands, and print studios use it to rapidly compose precision micro-layout graphics on a snap-to-cell modular grid.
+
+## Primary Links
+
+- [MicroSpec Web Studio](https://microspec.app/): Interactive grid-driven micro graphics editor
+- [Full AI Reference Documentation](https://microspec.app/llms-full.txt): Exhaustive catalog of all 15 modules, 8 presets, 6 archetypes, 9 fonts, 6 finishes, and export specs
+- [Source Repository](https://github.com/dererdmann/micro_graphics_editor): Open-source React + TypeScript + Vite codebase
+
+## Key Capabilities
+
+- **15 Snap-to-Grid Graphic Modules**: 49 custom SVG symbols (including 2×1 and 3×1 wide marks), Text Labels, Rule Lines, scannable QR Codes, Code128 Barcodes, Date Stamps (Datum), Measurement Rulers, Waveforms, Progress Bars, Radar Charts, Serial Numbers, Geo Coordinates, Procedural Halftone Dots, Print Calibration Bars (CMYK/Mono/Registration/Hatch), and an interactive 8×8 Pixel Draw editor.
+- **Smart Remix & Curated Gallery**: 8 curated starter presets (Field Spec 01, Acid Editorial, Tokyo Transit, Signal Telemetry, Atelier Script, Monolith Bento, Cobalt Blueprint, Phosphor CRT), 6 procedural composition archetypes plus Auto Mix, and local custom preset saving.
+- **Precision Grid & Print Styling**: 5 aspect ratios (`1:1`, `4:5`, `5:4`, `2:1`, `1:2`), 3 grid densities (Compact, Balanced, Detailed), 6 grid guide styles (Dots, Lines, Crosses, Double Lines, Dashes, None), custom background/primary/accent color pickers + 8 curated palettes, 9 typefaces, and toggleable print crop marks.
+- **6 Tactile Surface Finishes**: Textured Paper, Film Grain, Holographic Foil, CRT Scanlines, Brushed Aluminum, and Concrete Stencil (plus Clean) with adjustable intensity.
+- **4 Export Pipelines**: 3× Full PNG (with background and active finish), 3× Transparent PNG (crisp graphics only, no background or textures), 3× Print Proof JPG, and editable pure vector SVG.
+
+## Common Use Cases
+
+- Product specification plates, hardware decals, and industrial asset tags
+- Swiss-style editorial posters, magazine callouts, and book/zine colophons
+- Streetwear/apparel neck labels, hangtags, and woven patch graphics
+- Album covers, cassette J-cards, vinyl hype stickers, and exhibition graphics
+- Sci-fi / cybernetic telemetry HUD overlays, motion design callouts, and stream badges
+- Scannable shipping/logistics stickers with real QR codes and Code128 barcodes
+
+## Pricing & Privacy
+
+- **Price**: Free ($0), no login or subscription required.
+- **Privacy**: All rendering, barcode/QR generation, image compositing, and preset storage happen locally inside the user's browser (`localStorage`). No artwork is uploaded to external servers.
