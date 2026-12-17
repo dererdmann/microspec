@@ -116,8 +116,7 @@ function getInitialState(): GridState {
     // Fall back to curated preset
   }
 
-  const starter = PRESETS[Math.floor(Math.random() * PRESETS.length)];
-  return structuredClone(starter.state);
+  return structuredClone(PRESETS[0].state);
 }
 
 // ─── App ───────────────────────────────────────────────────────
