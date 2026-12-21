@@ -80,11 +80,12 @@ export function DockAdd({
       )}
 
       {/* Category Filter Strip */}
-      <div className="cat-strip">
+      <div className="cat-strip" role="group" aria-label="Module categories">
         {CATEGORIES.map((c) => (
           <button
             key={c.id}
             type="button"
+            aria-pressed={cat === c.id}
             className={`cat-pill ${cat === c.id ? 'cat-pill--active' : ''}`}
             onClick={() => setCat(c.id)}
           >
@@ -328,6 +329,7 @@ export function DockAdd({
           <div className="module-grid">
             <button
               type="button"
+              aria-pressed={isLineDrawingMode}
               className={`module-tile ${isLineDrawingMode ? 'module-tile--active' : ''}`}
               onClick={onToggleLineMode}
             >

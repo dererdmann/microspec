@@ -194,6 +194,7 @@ export function DockEdit({
               className="icon-btn"
               onClick={handleReseed}
               title="Re-seed"
+              aria-label="Re-seed element"
             >
               <RefreshCw size={14} />
             </button>
@@ -204,6 +205,7 @@ export function DockEdit({
               className="icon-btn"
               onClick={() => onDuplicateElement(el.id)}
               title="Duplicate"
+              aria-label="Duplicate element"
             >
               <Copy size={14} />
             </button>
@@ -213,6 +215,7 @@ export function DockEdit({
             className="icon-btn icon-btn--danger"
             onClick={() => onDeleteElement(el.id)}
             title="Delete"
+            aria-label="Delete element"
           >
             <Trash2 size={14} />
           </button>
@@ -236,11 +239,13 @@ export function DockEdit({
             }}
           />
           <div className="inline-row">
-            <div className="align-group">
+            <div className="align-group" role="group" aria-label="Text alignment">
               {(['left', 'center', 'right'] as const).map((a) => (
                 <button
                   key={a}
                   type="button"
+                  aria-label={`Align ${a}`}
+                  aria-pressed={(el.align ?? 'center') === a}
                   className={`ui-chip ${(el.align ?? 'center') === a ? 'ui-chip--active' : ''}`}
                   onClick={() => onUpdateElement(el.id, { align: a })}
                   title={`Align ${a}`}
@@ -257,6 +262,7 @@ export function DockEdit({
             </div>
             <button
               type="button"
+              aria-pressed={el.props?.fontStyle === 'italic'}
               className={`ui-chip ${el.props?.fontStyle === 'italic' ? 'ui-chip--active' : ''}`}
               onClick={() =>
                 onUpdateElementProps(el.id, {
@@ -268,6 +274,7 @@ export function DockEdit({
             </button>
             <button
               type="button"
+              aria-pressed={Boolean(el.props?.uppercase)}
               className={`ui-chip ${el.props?.uppercase ? 'ui-chip--active' : ''}`}
               onClick={() =>
                 onUpdateElementProps(el.id, { uppercase: !el.props?.uppercase })
@@ -314,6 +321,7 @@ export function DockEdit({
               <button
                 key={icon.name}
                 type="button"
+                aria-pressed={el.content === icon.name}
                 className={`swap-tile ${el.content === icon.name ? 'swap-tile--active' : ''}`}
                 title={icon.label}
                 onClick={() => onUpdateElement(el.id, { content: icon.name })}

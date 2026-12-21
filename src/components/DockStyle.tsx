@@ -155,6 +155,7 @@ export function DockStyle({
                   <button
                     key={p.id}
                     type="button"
+                    aria-pressed={isActive}
                     className={`palette-card ${isActive ? 'palette-card--active' : ''}`}
                     onClick={() => onApplyPalette(p)}
                   >
@@ -238,6 +239,7 @@ export function DockStyle({
                   <button
                     key={comp.id}
                     type="button"
+                    aria-pressed={isActive}
                     className={`composite-card ${isActive ? 'composite-card--active' : ''}`}
                     onClick={() =>
                       onSelectComposite(isActive ? 'none' : comp.id)

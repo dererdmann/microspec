@@ -31,10 +31,16 @@ export function ExportSheet({
   const hasEffect = Boolean(compositeDef) || activeTexture !== 'none';
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div
+      className="modal-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="export-sheet-title"
+      onClick={onClose}
+    >
       <div className="export-sheet" onClick={(e) => e.stopPropagation()}>
         <div className="export-sheet__head">
-          <div className="export-sheet__title">
+          <div className="export-sheet__title" id="export-sheet-title">
             <Download size={16} />
             <span>Export Artwork</span>
           </div>

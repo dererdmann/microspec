@@ -154,6 +154,10 @@ body {
   gap: 6px;
 }
 
+.topbar__icon-group {
+  display: contents;
+}
+
 .topbar__btn {
   display: inline-flex;
   align-items: center;

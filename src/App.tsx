@@ -911,6 +911,7 @@ export default function App() {
   return (
     <div
       className="app"
+      data-ui-theme="apple"
       style={{ '--accent': state.accentColor } as React.CSSProperties}
     >
       {/* Top Bar */}
@@ -945,33 +946,37 @@ export default function App() {
         </div>
 
         <div className="topbar__actions">
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => setInfoOpen(true)}
-            title="About MicroSpec &amp; FAQ"
-            aria-label="About MicroSpec and FAQ"
-          >
-            <Info size={15} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            disabled={history.past.length === 0}
-            onClick={handleUndo}
-            title="Undo (Cmd+Z)"
-          >
-            <Undo2 size={15} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            disabled={history.future.length === 0}
-            onClick={handleRedo}
-            title="Redo (Cmd+Shift+Z)"
-          >
-            <Redo2 size={15} />
-          </button>
+          <div className="topbar__icon-group" role="group" aria-label="Studio utilities">
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => setInfoOpen(true)}
+              title="About MicroSpec &amp; FAQ"
+              aria-label="About MicroSpec and FAQ"
+            >
+              <Info size={15} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              disabled={history.past.length === 0}
+              onClick={handleUndo}
+              title="Undo (Cmd+Z)"
+              aria-label="Undo"
+            >
+              <Undo2 size={15} />
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              disabled={history.future.length === 0}
+              onClick={handleRedo}
+              title="Redo (Cmd+Shift+Z)"
+              aria-label="Redo"
+            >
+              <Redo2 size={15} />
+            </button>
+          </div>
           <button
             type="button"
             className="topbar__btn topbar__btn--accent"
@@ -983,7 +988,7 @@ export default function App() {
           </button>
           <button
             type="button"
-            className="topbar__btn"
+            className="topbar__btn topbar__btn--export"
             onClick={() => setExportOpen(true)}
             title="Export graphic"
           >
@@ -997,7 +1002,11 @@ export default function App() {
       <div className="workspace">
         {/* Responsive Preview Stage */}
         <main className="canvas-stage" ref={stageRef}>
-          {toast && <div className="stage-toast">{toast}</div>}
+          {toast && (
+            <div className="stage-toast" role="status" aria-live="polite">
+              {toast}
+            </div>
+          )}
 
           {isLineMode && (
             <div className="stage-pill">
@@ -1017,6 +1026,7 @@ export default function App() {
             <div className="composite-toggle" role="group" aria-label="Stage view mode">
               <button
                 type="button"
+                aria-pressed={compositeView === 'composite'}
                 className={`composite-toggle__btn ${
                   compositeView === 'composite' ? 'composite-toggle__btn--active' : ''
                 }`}
@@ -1027,6 +1037,7 @@ export default function App() {
               </button>
               <button
                 type="button"
+                aria-pressed={compositeView === 'flat'}
                 className={`composite-toggle__btn ${
                   compositeView === 'flat' ? 'composite-toggle__btn--active' : ''
                 }`}
@@ -1121,9 +1132,11 @@ export default function App() {
         {/* Unified Mobile Bottom Dock / Desktop Side Inspector */}
         <aside className={`dock ${dockOpen ? 'dock--open' : 'dock--collapsed'}`}>
           <div className="dock__bar">
-            <div className="dock__tabs">
+            <div className="dock__tabs" role="tablist" aria-label="Inspector tabs">
               <button
                 type="button"
+                role="tab"
+                aria-selected={activeTab === 'add'}
                 className={`dock__tab ${activeTab === 'add' ? 'dock__tab--active' : ''}`}
                 onClick={() => {
                   setActiveTab('add');
@@ -1136,6 +1149,8 @@ export default function App() {
 
               <button
                 type="button"
+                role="tab"
+                aria-selected={activeTab === 'edit'}
                 className={`dock__tab ${activeTab === 'edit' ? 'dock__tab--active' : ''}`}
                 onClick={() => {
                   setActiveTab('edit');
@@ -1149,6 +1164,8 @@ export default function App() {
 
               <button
                 type="button"
+                role="tab"
+                aria-selected={activeTab === 'style'}
                 className={`dock__tab ${activeTab === 'style' ? 'dock__tab--active' : ''}`}
                 onClick={() => {
                   setActiveTab('style');
@@ -1161,6 +1178,8 @@ export default function App() {
 
               <button
                 type="button"
+                role="tab"
+                aria-selected={activeTab === 'presets'}
                 className={`dock__tab ${activeTab === 'presets' ? 'dock__tab--active' : ''}`}
                 onClick={() => {
                   setActiveTab('presets');

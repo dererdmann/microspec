@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type CSSProperties, type ReactNode } from 'react';
 
 // ─── Slider Control ────────────────────────────────────────────
 
@@ -19,21 +19,28 @@ export function SliderControl({
   unit?: string;
   onChange: (value: number) => void;
 }) {
+  const sliderId = useId();
+  const pct = Math.max(0, Math.min(100, ((value - min) / (max - min || 1)) * 100));
+
   return (
     <div className="ui-slider">
       <div className="ui-slider__header">
-        <span className="ui-label">{label}</span>
+        <label htmlFor={sliderId} className="ui-label">
+          {label}
+        </label>
         <span className="ui-slider__value">
           {value}
           {unit}
         </span>
       </div>
       <input
+        id={sliderId}
         type="range"
         min={min}
         max={max}
         step={step}
         value={value}
+        style={{ '--slider-pct': `${pct}%` } as CSSProperties}
         onChange={(e) => onChange(Number(e.target.value))}
         className="ui-slider__input"
       />
@@ -65,11 +72,12 @@ export function ChipSelector<T>({
   return (
     <div className="ui-chips">
       {label && <span className="ui-label">{label}</span>}
-      <div className="ui-chips__grid">
+      <div className="ui-chips__grid" role="group" aria-label={label}>
         {options.map((opt, idx) => (
           <button
             key={idx}
             type="button"
+            aria-pressed={isActive(opt.value)}
             className={`ui-chip ${isActive(opt.value) ? 'ui-chip--active' : ''}`}
             style={renderOptionStyle?.(opt.value)}
             onClick={() => onChange(opt.value)}
@@ -106,6 +114,7 @@ export function ColorSwatches({
           <button
             key={color}
             type="button"
+            aria-pressed={activeColor.toLowerCase() === color.toLowerCase()}
             className={`ui-swatch ${
               activeColor.toLowerCase() === color.toLowerCase()
                 ? 'ui-swatch--active'
@@ -121,6 +130,7 @@ export function ColorSwatches({
             type="color"
             value={activeColor.startsWith('#') ? activeColor : '#ffffff'}
             onChange={(e) => onChange(e.target.value)}
+            aria-label={`Custom ${label.toLowerCase()} color`}
             className="ui-swatch__input"
           />
           <span className="ui-swatch__plus">+</span>
@@ -174,11 +184,13 @@ export function SegmentedTabs<T extends string>({
   onChange: (id: T) => void;
 }) {
   return (
-    <div className="ui-segmented">
+    <div className="ui-segmented" role="tablist">
       {items.map((item) => (
         <button
           key={item.id}
           type="button"
+          role="tab"
+          aria-selected={active === item.id}
           className={`ui-segmented__btn ${
             active === item.id ? 'ui-segmented__btn--active' : ''
           }`}
