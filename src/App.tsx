@@ -63,11 +63,24 @@ import { DockStyle } from './components/DockStyle';
 import { DockPresets } from './components/DockPresets';
 import { ExportSheet } from './components/ExportSheet';
 import { InfoSheet } from './components/InfoSheet';
+import { MobileDisclaimer } from './components/MobileDisclaimer';
+import {
+  MOBILE_BREAKPOINT_PX,
+  MOBILE_NOTICE_DISMISSED_KEY,
+} from './data/mobileDisclaimer';
 
 // ─── Constants & Storage ───────────────────────────────────────
 
 const STORAGE_KEY = 'microspec_state_v2';
 const MAX_HISTORY = 40;
+
+function wasMobileNoticeDismissed(): boolean {
+  try {
+    return sessionStorage.getItem(MOBILE_NOTICE_DISMISSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 type DockTab = 'add' | 'edit' | 'style' | 'presets';
 
@@ -138,6 +151,10 @@ export default function App() {
   const [userPresets, setUserPresets] = useState<Preset[]>(() => loadUserPresets());
   const [exportOpen, setExportOpen] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [mobileNoticeDismissed, setMobileNoticeDismissed] = useState(wasMobileNoticeDismissed);
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < MOBILE_BREAKPOINT_PX : false
+  );
   const [exportingLabel, setExportingLabel] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [compositeView, setCompositeView] = useState<'composite' | 'flat'>('composite');
@@ -159,6 +176,27 @@ export default function App() {
     setToast(msg);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), 2600);
+  }, []);
+
+  // ─── Mobile Viewport Detection ──────────────────────────────
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return;
+    const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT_PX - 1}px)`);
+    const onChange = (e: MediaQueryListEvent) => setIsMobileViewport(e.matches);
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
+
+  const mobileNoticeOpen = isMobileViewport && !mobileNoticeDismissed;
+
+  const handleDismissMobileNotice = useCallback(() => {
+    setMobileNoticeDismissed(true);
+    try {
+      sessionStorage.setItem(MOBILE_NOTICE_DISMISSED_KEY, '1');
+    } catch {
+      // Ignore storage errors
+    }
   }, []);
 
   // ─── Persistence ─────────────────────────────────────────────
@@ -693,6 +731,19 @@ export default function App() {
     setUserPresets(deleteUserPreset(id));
   }, []);
 
+  const handleLoadMobileNoticeInStudio = useCallback(
+    (noticeState: GridState) => {
+      setSelectedElementId(null);
+      setTargetCell(null);
+      setIsLineMode(false);
+      setCompositeView('flat');
+      commitState(() => structuredClone(noticeState));
+      handleDismissMobileNotice();
+      showToast('Loaded mobile advisory into studio');
+    },
+    [commitState, handleDismissMobileNotice, showToast]
+  );
+
   // ─── Keyboard Shortcuts ──────────────────────────────────────
 
   useEffect(() => {
@@ -708,7 +759,8 @@ export default function App() {
       }
 
       if (e.key === 'Escape') {
-        if (exportOpen) setExportOpen(false);
+        if (mobileNoticeOpen) handleDismissMobileNotice();
+        else if (exportOpen) setExportOpen(false);
         else if (infoOpen) setInfoOpen(false);
         else if (isLineMode) setIsLineMode(false);
         else if (selectedElementId) setSelectedElementId(null);
@@ -729,6 +781,8 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    mobileNoticeOpen,
+    handleDismissMobileNotice,
     exportOpen,
     infoOpen,
     isLineMode,
@@ -1200,6 +1254,12 @@ export default function App() {
       />
       {/* Info & FAQ Sheet */}
       <InfoSheet isOpen={infoOpen} onClose={() => setInfoOpen(false)} />
+      {/* Mobile Desktop-Recommended Micrographic Advisory */}
+      <MobileDisclaimer
+        isOpen={mobileNoticeOpen}
+        onDismiss={handleDismissMobileNotice}
+        onLoadInStudio={handleLoadMobileNoticeInStudio}
+      />
     </div>
   );
 }

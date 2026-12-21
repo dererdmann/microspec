@@ -1,4 +1,4 @@
-import { forwardRef, useMemo, useState, useCallback, useRef } from 'react';
+import { forwardRef, useId, useMemo, useState, useCallback, useRef } from 'react';
 import type { GridState, ElementNode } from '../types/state';
 import {
   getCanvasDimensions,
@@ -32,16 +32,20 @@ type ResizeDragState = {
 
 type SvgCanvasProps = {
   state: GridState;
-  selectedElementId: string | null;
-  targetCell: { col: number; row: number } | null;
-  isLineDrawingMode: boolean;
+  selectedElementId?: string | null;
+  targetCell?: { col: number; row: number } | null;
+  isLineDrawingMode?: boolean;
   compositeMode?: boolean;
-  onSelectElement: (id: string | null) => void;
-  onSelectEmptyCell: (cell: { col: number; row: number }) => void;
-  onMoveElement: (id: string, newX: number, newY: number) => void;
-  onResizeElement: (id: string, x: number, y: number, w: number, h: number) => void;
-  onAddLine: (x1: number, y1: number, x2: number, y2: number) => void;
+  readOnly?: boolean;
+  proofSlug?: string;
+  onSelectElement?: (id: string | null) => void;
+  onSelectEmptyCell?: (cell: { col: number; row: number }) => void;
+  onMoveElement?: (id: string, newX: number, newY: number) => void;
+  onResizeElement?: (id: string, x: number, y: number, w: number, h: number) => void;
+  onAddLine?: (x1: number, y1: number, x2: number, y2: number) => void;
 };
+
+const NOOP = () => {};
 
 // ─── Helper ────────────────────────────────────────────────────
 
@@ -65,18 +69,24 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
   function SvgCanvas(
     {
       state,
-      selectedElementId,
-      targetCell,
-      isLineDrawingMode,
+      selectedElementId = null,
+      targetCell = null,
+      isLineDrawingMode = false,
       compositeMode = false,
-      onSelectElement,
-      onSelectEmptyCell,
-      onMoveElement,
-      onResizeElement,
-      onAddLine,
+      readOnly = false,
+      proofSlug,
+      onSelectElement = NOOP,
+      onSelectEmptyCell = NOOP,
+      onMoveElement = NOOP,
+      onResizeElement = NOOP,
+      onAddLine = NOOP,
     },
     ref
   ) {
+    const reactId = useId();
+    const bloomFilterId = `bloom-filter-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+    const isInteractive = !compositeMode && !readOnly;
+
     const internalRef = useRef<SVGSVGElement | null>(null);
     const setRefs = useCallback(
       (node: SVGSVGElement | null) => {
@@ -262,11 +272,11 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
             fontSize={9}
             letterSpacing="0.18em"
           >
-            MICROSPEC PROOF // {cols}×{rows} // {state.aspectRatio.label}
+            {proofSlug ?? `MICROSPEC PROOF // ${cols}×${rows} // ${state.aspectRatio.label}`}
           </text>
         </g>
       );
-    }, [state.showCropMarks, state.primaryColor, state.aspectRatio.label, dims]);
+    }, [state.showCropMarks, state.primaryColor, state.aspectRatio.label, proofSlug, dims]);
 
     // ─── Pointer Handlers ──────────────────────────────────────
 
@@ -522,6 +532,11 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
       ? state.elements.find((el) => el.id === selectedElementId) ?? null
       : null;
 
+    const selectedRect =
+      isInteractive && selectedElement && !isLineDrawingMode
+        ? getElementRect(selectedElement, dims)
+        : null;
+
     const dragTargetGhost = useMemo(() => {
       if (!drag || !drag.hasMoved) return null;
       const el = state.elements.find((item) => item.id === drag.elementId);
@@ -634,15 +649,15 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
           display: 'block',
           touchAction: 'none',
           userSelect: 'none',
-          pointerEvents: compositeMode ? 'none' : undefined,
+          pointerEvents: isInteractive ? undefined : 'none',
         }}
-        onPointerDown={compositeMode ? undefined : handleCanvasPointerDown}
-        onPointerMove={compositeMode ? undefined : handleCanvasPointerMove}
-        onPointerUp={compositeMode ? undefined : handleCanvasPointerUp}
-        onPointerCancel={compositeMode ? undefined : handleCanvasPointerCancel}
+        onPointerDown={isInteractive ? handleCanvasPointerDown : undefined}
+        onPointerMove={isInteractive ? handleCanvasPointerMove : undefined}
+        onPointerUp={isInteractive ? handleCanvasPointerUp : undefined}
+        onPointerCancel={isInteractive ? handleCanvasPointerCancel : undefined}
       >
         <defs>
-          <filter id="bloom-filter" x="-50%" y="-50%" width="200%" height="200%">
+          <filter id={bloomFilterId} x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur in="SourceGraphic" stdDeviation="3.5" result="blur" />
             <feColorMatrix
               in="blur"
@@ -676,13 +691,13 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
         {!compositeMode && cropMarks}
 
         {/* Main Artwork Layer */}
-        <g filter={!compositeMode && state.texture === 'crt' ? 'url(#bloom-filter)' : undefined}>
-          {!compositeMode && targetCellHighlight}
-          {!compositeMode && dragTargetGhost}
-          {!compositeMode && resizeTargetGhost}
+        <g filter={!compositeMode && state.texture === 'crt' ? `url(#${bloomFilterId})` : undefined}>
+          {isInteractive && targetCellHighlight}
+          {isInteractive && dragTargetGhost}
+          {isInteractive && resizeTargetGhost}
 
           {orderedElements.map((element) => {
-            const isBeingDragged = !compositeMode && drag?.elementId === element.id && drag.hasMoved;
+            const isBeingDragged = isInteractive && drag?.elementId === element.id && drag.hasMoved;
             const displayEl = isBeingDragged
               ? { ...element, x: drag.gridX, y: drag.gridY }
               : element;
@@ -695,7 +710,7 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
                 key={element.id}
                 transform={`translate(${rect.x}, ${rect.y})`}
                 style={{
-                  cursor: compositeMode
+                  cursor: !isInteractive
                     ? 'default'
                     : isLineDrawingMode
                     ? 'crosshair'
@@ -705,11 +720,11 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
                   opacity: isBeingDragged ? 0.6 : 1,
                 }}
                 onPointerDown={
-                  compositeMode ? undefined : (e) => handleElementPointerDown(e, element)
+                  isInteractive ? (e) => handleElementPointerDown(e, element) : undefined
                 }
               >
                 {/* Generous Hit Area */}
-                {!compositeMode && (isLine ? (
+                {isInteractive && (isLine ? (
                   <line
                     x1={0}
                     y1={isDown ? 0 : rect.height}
@@ -742,49 +757,42 @@ export const SvgCanvas = forwardRef<SVGSVGElement, SvgCanvasProps>(
           })}
 
           {/* Selection Frame & Corner Resize Handle */}
-          {!compositeMode && selectedElement && !isLineDrawingMode && (() => {
-            const selRect = getElementRect(selectedElement, dims);
-            const isLine = selectedElement.type === 'line';
-            const handleX = selRect.x + selRect.width;
-            const handleY = selRect.y + selRect.height;
-
-            return (
-              <g data-export-ignore="true">
-                <rect
-                  x={selRect.x - 4}
-                  y={selRect.y - 4}
-                  width={Math.max(8, selRect.width + 8)}
-                  height={Math.max(8, selRect.height + 8)}
-                  rx={6}
-                  fill="none"
-                  stroke={state.accentColor}
-                  strokeWidth={2}
-                  strokeDasharray="6 4"
-                  pointerEvents="none"
-                />
-                {!isLine && (
-                  <g
-                    transform={`translate(${handleX}, ${handleY})`}
-                    style={{ cursor: 'nwse-resize' }}
-                    onPointerDown={(e) => handleResizeHandlePointerDown(e, selectedElement)}
-                  >
-                    <circle cx={0} cy={0} r={18} fill="transparent" />
-                    <circle
-                      cx={0}
-                      cy={0}
-                      r={9}
-                      fill={state.accentColor}
-                      stroke={state.backgroundColor}
-                      strokeWidth={2.5}
-                    />
-                  </g>
-                )}
-              </g>
-            );
-          })()}
+          {selectedElement && selectedRect && (
+            <g data-export-ignore="true">
+              <rect
+                x={selectedRect.x - 4}
+                y={selectedRect.y - 4}
+                width={Math.max(8, selectedRect.width + 8)}
+                height={Math.max(8, selectedRect.height + 8)}
+                rx={6}
+                fill="none"
+                stroke={state.accentColor}
+                strokeWidth={2}
+                strokeDasharray="6 4"
+                pointerEvents="none"
+              />
+              {selectedElement.type !== 'line' && (
+                <g
+                  transform={`translate(${selectedRect.x + selectedRect.width}, ${selectedRect.y + selectedRect.height})`}
+                  style={{ cursor: 'nwse-resize' }}
+                  onPointerDown={(e) => handleResizeHandlePointerDown(e, selectedElement)}
+                >
+                  <circle cx={0} cy={0} r={18} fill="transparent" />
+                  <circle
+                    cx={0}
+                    cy={0}
+                    r={9}
+                    fill={state.accentColor}
+                    stroke={state.backgroundColor}
+                    strokeWidth={2.5}
+                  />
+                </g>
+              )}
+            </g>
+          )}
 
           {/* Live Line Drawing Preview */}
-          {!compositeMode && isLineDrawingMode && lineStart && lineEnd && (() => {
+          {isInteractive && isLineDrawingMode && lineStart && lineEnd && (() => {
             const origin = dims.outerMargin - dims.spacing / 2;
             const step = dims.cellSize + dims.spacing;
             return (
